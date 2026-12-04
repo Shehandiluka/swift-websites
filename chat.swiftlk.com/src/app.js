@@ -1,5 +1,6 @@
-// Swift Akuru app backend: Google sign-in, anonymous install stats and the owner's admin dashboard.
-// Never receives anything the user types. Admin pages are protected by a password (hash in config) and
+// Swift Akuru app backend: Google sign-in, anonymous install stats, the keyboard translator and the owner's admin dashboard.
+// The translator receives only the text the user asks to translate; it is passed to Google and never stored or logged.
+// API keys stay here (config table), never in the apps. Admin pages are protected by a password (hash in config) and
 // an HttpOnly signed cookie.
 import { ADMIN_HTML } from "./admin.html.js";
 
@@ -46,10 +47,13 @@ export async function appRoute(req, env, url) {
   try {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     const M = req.method;
-    if (p === "/v1/app/ping" && M === "POST") return ping(req, env);
+    if (p === "/v1/app/ping" && M === "POST") return await ping(req, env);
+    if (p === "/v1/app/translate" && M === "POST") return await translateRoute(req, env);
+    if (p === "/v1/app/reply" && M === "POST") return await replyRoute(req, env);
+    if (p === "/v1/app/voice" && M === "POST") return await voiceRoute(req, env);
     if (p === "/v1/app/config" && M === "GET") return json({ googleSignIn: !!(await googleClient(env)) });
-    if (p === "/auth/google/start" && M === "GET") return googleStart(req, env, url);
-    if (p === "/auth/google/callback" && M === "GET") return googleCallback(req, env, url);
+    if (p === "/auth/google/start" && M === "GET") return await googleStart(req, env, url);
+    if (p === "/auth/google/callback" && M === "GET") return await googleCallback(req, env, url);
     if (p === "/v1/app/me" && M === "GET") { const a = await account(req, env); return json({ account: accountJSON(a) }); }
     if (p === "/v1/app/logout" && M === "POST") {
       const t = bearer(req); if (t) await env.DB.prepare("DELETE FROM app_sessions WHERE token_hash=?").bind(await sha256(t)).run();
@@ -69,15 +73,134 @@ export async function appRoute(req, env, url) {
       "x-content-type-options": "nosniff", "strict-transport-security": "max-age=31536000; includeSubDomains",
       "permissions-policy": "camera=(), microphone=(), geolocation=()",
       "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
-    if (p === "/admin/login" && M === "POST") return adminLogin(req, env);
+    if (p === "/admin/login" && M === "POST") return await adminLogin(req, env);
     if (p === "/admin/logout" && M === "POST") return json({ ok: true }, 200, { "set-cookie": "sa_admin=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict" });
-    if (p.startsWith("/admin/api/")) { await adminAuth(req, env); return adminApi(p, req, env, url); }
+    if (p.startsWith("/admin/api/")) { await adminAuth(req, env); return await adminApi(p, req, env, url); }
     fail(404, "not_found");
   } catch (e) {
     if (e instanceof AppError) return json({ error: e.code }, e.status);
     console.log("app_internal", e && e.name);
     return json({ error: "internal" }, 500);
   }
+}
+
+// ---------------------------------------------------------------- translator (Google Cloud Translation + cheapest Gemini)
+// Plain text → Cloud Translation (first 500,000 characters a month are free). Over the monthly cap, or for replies and
+// voice messages → the cheapest Gemini model with thinking off. Every install and IP has daily limits.
+const LIMITS = { trReq: 200, trChars: 30000, reply: 80, voice: 25, ipFactor: 3, monthChars: 490000, aiDay: 3000 };
+async function limits(env) {
+  let o = {}; try { o = JSON.parse((await cfg(env, "tr_limits")) || "{}"); } catch {}
+  return { ...LIMITS, ...o };
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const month = () => new Date().toISOString().slice(0, 7);
+async function bump(env, k, by, ttl) {
+  const r = await env.DB.prepare(`INSERT INTO usage_counters (k, n, exp) VALUES (?1, ?2, ?3)
+    ON CONFLICT(k) DO UPDATE SET n = usage_counters.n + ?2 RETURNING n`).bind(k, by, now() + ttl).first();
+  return r.n;
+}
+async function counter(env, k) { const r = await env.DB.prepare("SELECT n FROM usage_counters WHERE k=?").bind(k).first(); return r ? r.n : 0; }
+async function guard(env, req, b, kind, max) {
+  const id = clean(b.installId, 40);
+  if (!id || !/^[0-9A-Fa-f-]{36}$/.test(id)) fail(400, "bad_install");
+  const L = await limits(env), d = today();
+  if (await bump(env, `${kind}:i:${id}:${d}`, 1, 2 * DAY) > max) fail(429, "daily_limit");
+  if (await bump(env, `${kind}:ip:${ip(req)}:${d}`, 1, 2 * DAY) > max * L.ipFactor) fail(429, "daily_limit");
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM usage_counters WHERE exp < ?").bind(now()).run();
+  return { id, L };
+}
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+const nameOf = (b, code) => clean(b.targetName, 40) || code;
+
+async function gemini(env, parts, wantJSON) {
+  const key = env.GEMINI_KEY || await cfg(env, "gemini_key");
+  if (!key) fail(503, "ai_not_configured");
+  const L = await limits(env);
+  if (await bump(env, `ai:all:${today()}`, 1, 2 * DAY) > L.aiDay) fail(429, "busy");
+  const call = async model => {
+    const gen = { temperature: 0.2 };
+    if (wantJSON) gen.responseMimeType = "application/json";
+    if (/2\.5-flash/.test(model)) gen.thinkingConfig = { thinkingBudget: 0 };   // translating needs no "thinking" (it costs extra)
+    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: gen }) });
+  };
+  const model = (await cfg(env, "ai_model")) || "gemini-2.5-flash-lite";
+  let r = await call(model);
+  if (!r.ok && (r.status === 404 || r.status === 400) && model !== "gemini-flash-lite-latest") r = await call("gemini-flash-lite-latest");
+  if (!r.ok) { console.log("gemini_status", r.status); fail(502, "ai_failed"); }
+  const j = await r.json();
+  const t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
+  if (!t) fail(502, "ai_empty");
+  return t;
+}
+function parseJSON(t) { try { return JSON.parse(t.replace(/^```(json)?|```$/g, "").trim()); } catch { return null; } }
+
+async function cloudTranslate(env, text, target) {
+  const key = env.TRANSLATE_KEY || await cfg(env, "translate_key");
+  if (!key) return null;
+  const r = await fetch("https://translation.googleapis.com/language/translate/v2", {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ q: text, target, format: "text" }) });
+  if (!r.ok) { console.log("translate_status", r.status); return null; }
+  const t = (await r.json())?.data?.translations?.[0];
+  return t ? { translation: t.translatedText, source: t.detectedSourceLanguage || null } : null;
+}
+
+async function translateRoute(req, env) {
+  const b = await req.json().catch(() => fail(400, "bad_json"));
+  const text = typeof b.text === "string" ? b.text.slice(0, 4000) : "";
+  const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
+  if (!text.trim() || !target) fail(400, "bad_request");
+  const { id, L } = await guard(env, req, b, "tr", (await limits(env)).trReq);
+  if (await bump(env, `trc:i:${id}:${today()}`, text.length, 2 * DAY) > L.trChars) fail(429, "daily_limit");
+  // Singlish (Sinhala in English letters) — Google Translate doesn't understand it, Gemini does
+  const latin = /^[\x00-\x7F\s]*$/.test(text);
+  const singlishHint = latin && b.maybeSinglish === true;
+  const monthKey = `trm:${month()}`;
+  if (!singlishHint && (await counter(env, monthKey)) + text.length <= L.monthChars) {
+    const r = await cloudTranslate(env, text, target);
+    if (r) { await bump(env, monthKey, text.length, 40 * DAY); return json({ ...r, engine: "google" }); }
+  }
+  const name = nameOf(b, target);
+  const out = await gemini(env, [{ text: `You are a translator for chat messages. Detect the language of MESSAGE and translate it into ${name} ` +
+    `(write ${name} in its own script; Sinhala must be in Sinhala Unicode script, natural everyday Sinhala). ` +
+    `If MESSAGE is Singlish (Sinhala written in Latin letters) treat it as Sinhala. Keep emojis, names and numbers. ` +
+    `Respond with JSON only: {"code": "<ISO 639-1 code of the message>", "translation": "<the translation>"}\n\nMESSAGE:\n${text}` }], true);
+  const j = parseJSON(out);
+  return json({ translation: (j && j.translation) || out, source: (j && j.code) || null, engine: "ai" });
+}
+
+async function replyRoute(req, env) {
+  const b = await req.json().catch(() => fail(400, "bad_json"));
+  const text = typeof b.text === "string" ? b.text.slice(0, 2000) : "";
+  const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
+  if (!text.trim() || !target) fail(400, "bad_request");
+  await guard(env, req, b, "rp", (await limits(env)).reply);
+  const name = nameOf(b, target);
+  let prompt = `Translate MY REPLY into ${name}, written in ${name}'s own script, as a natural, friendly chat message ` +
+    `(the way a native speaker would text it). MY REPLY may be Sinhala, Singlish (Sinhala in Latin letters) or English. ` +
+    `Keep emojis, names and numbers. Return ONLY the translated message, no quotes, no explanations.`;
+  const ctx = typeof b.context === "string" ? b.context.slice(0, 1500) : "";
+  if (ctx.trim()) prompt += `\n\nThe message I am replying to (for context only, do not translate it):\n${ctx}`;
+  prompt += `\n\nMY REPLY:\n${text}`;
+  return json({ reply: await gemini(env, [{ text: prompt }], false) });
+}
+
+async function voiceRoute(req, env) {
+  const b = await req.json().catch(() => fail(400, "bad_json"));
+  const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
+  const audio = typeof b.audio === "string" ? b.audio : "";
+  const mime = typeof b.mime === "string" && /^audio\/[\w.+-]{2,20}$/.test(b.mime) ? b.mime : null;
+  if (!target || !mime || !audio || audio.length > 3_000_000) fail(400, "bad_request");
+  await guard(env, req, b, "vc", (await limits(env)).voice);
+  const name = nameOf(b, target);
+  const out = await gemini(env, [{ inline_data: { mime_type: mime, data: audio } }, { text:
+    `This is a voice message from a chat. 1) Transcribe exactly what is said, in the original language and script. ` +
+    `2) Detect the language. 3) Translate it into ${name} (in its own script; Sinhala in Sinhala Unicode, natural everyday Sinhala). ` +
+    `Respond with JSON only: {"transcript": "<what was said>", "code": "<ISO 639-1 code>", "translation": "<the translation>"}` }], true);
+  const j = parseJSON(out) || {};
+  return json({ transcript: j.transcript || null, source: j.code || null, translation: j.translation || out });
 }
 
 // ---------------------------------------------------------------- installs (anonymous stats)
@@ -265,6 +388,26 @@ async function adminApi(p, req, env, url) {
       await env.DB.prepare("INSERT INTO config (k, v) VALUES ('test_allow', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify(list)).run();
     }
     return json({ testers: list, code: await cfg(env, "test_otp_all") });
+  }
+  if (p === "/admin/api/ai") {
+    // translator keys (write-only), model and limits
+    if (req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      const set = (k, v) => env.DB.prepare("INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, v).run();
+      const del = k => env.DB.prepare("DELETE FROM config WHERE k=?").bind(k).run();
+      for (const [f, k] of [["translateKey", "translate_key"], ["geminiKey", "gemini_key"]]) {
+        if (b[f] === "-") await del(k); else if (typeof b[f] === "string" && b[f].trim().length >= 20) await set(k, b[f].trim().slice(0, 200));
+      }
+      if (typeof b.model === "string") { const m = b.model.trim(); if (!m) await del("ai_model"); else if (/^[\w.-]{3,60}$/.test(m)) await set("ai_model", m); }
+      if (b.limits && typeof b.limits === "object") {
+        const o = {}; for (const k of Object.keys(LIMITS)) { const v = Number(b.limits[k]); if (Number.isFinite(v) && v >= 0) o[k] = Math.floor(v); }
+        await set("tr_limits", JSON.stringify(o));
+      }
+    }
+    const d = today();
+    return json({ translateKey: !!(env.TRANSLATE_KEY || await cfg(env, "translate_key")), geminiKey: !!(env.GEMINI_KEY || await cfg(env, "gemini_key")),
+      model: (await cfg(env, "ai_model")) || "gemini-2.5-flash-lite", limits: await limits(env),
+      monthChars: await counter(env, `trm:${month()}`), aiToday: await counter(env, `ai:all:${d}`) });
   }
   if (p === "/admin/api/plan" && req.method === "POST") {
     const b = await req.json().catch(() => ({}));
