@@ -3,6 +3,7 @@
 // API keys stay here (config table), never in the apps. Admin pages are protected by a password (hash in config) and
 // an HttpOnly signed cookie.
 import { ADMIN_HTML } from "./admin.html.js";
+import { PRIVACY_HTML } from "./privacy.html.js";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -41,12 +42,13 @@ async function limit(env, key, max, win) {
 }
 const ip = req => req.headers.get("cf-connecting-ip") || "unknown";
 
-export function isAppRoute(p) { return p.startsWith("/v1/app/") || p.startsWith("/auth/google") || p === "/admin" || p.startsWith("/admin/"); }
+export function isAppRoute(p) { return p === "/privacy" || p.startsWith("/v1/app/") || p.startsWith("/auth/google") || p === "/admin" || p.startsWith("/admin/"); }
 
 export async function appRoute(req, env, url) {
   try {
     const p = url.pathname.replace(/\/+$/, "") || "/";
     const M = req.method;
+    if (p === "/privacy" && M === "GET") return new Response(PRIVACY_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
     if (p === "/v1/app/ping" && M === "POST") return await ping(req, env);
     if (p === "/v1/app/translate" && M === "POST") return await translateRoute(req, env);
     if (p === "/v1/app/reply" && M === "POST") return await replyRoute(req, env);
