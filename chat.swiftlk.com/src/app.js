@@ -125,7 +125,7 @@ async function gemini(env, parts, wantJSON) {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: gen }) });
   };
-  const model = (await cfg(env, "ai_model")) || "gemini-2.5-flash-lite";
+  const model = (await cfg(env, "ai_model")) || "gemini-flash-lite-latest";
   let r = await call(model);
   if (!r.ok && (r.status === 404 || r.status === 400) && model !== "gemini-flash-lite-latest") r = await call("gemini-flash-lite-latest");
   if (!r.ok) { console.log("gemini_status", r.status); fail(502, "ai_failed"); }
@@ -176,7 +176,13 @@ async function replyRoute(req, env) {
   const text = typeof b.text === "string" ? b.text.slice(0, 2000) : "";
   const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
   if (!text.trim() || !target) fail(400, "bad_request");
-  await guard(env, req, b, "rp", (await limits(env)).reply);
+  const { L } = await guard(env, req, b, "rp", (await limits(env)).reply);
+  // Sinhala / English reply → Google Translate (no AI cost). Singlish needs the AI (Google can't read it).
+  const monthKey = `trm:${month()}`;
+  if (b.maybeSinglish !== true && (await counter(env, monthKey)) + text.length <= L.monthChars) {
+    const r = await cloudTranslate(env, text, target);
+    if (r) { await bump(env, monthKey, text.length, 40 * DAY); return json({ reply: r.translation, engine: "google" }); }
+  }
   const name = nameOf(b, target);
   let prompt = `Translate MY REPLY into ${name}, written in ${name}'s own script, as a natural, friendly chat message ` +
     `(the way a native speaker would text it). MY REPLY may be Sinhala, Singlish (Sinhala in Latin letters) or English. ` +
@@ -406,7 +412,7 @@ async function adminApi(p, req, env, url) {
     }
     const d = today();
     return json({ translateKey: !!(env.TRANSLATE_KEY || await cfg(env, "translate_key")), geminiKey: !!(env.GEMINI_KEY || await cfg(env, "gemini_key")),
-      model: (await cfg(env, "ai_model")) || "gemini-2.5-flash-lite", limits: await limits(env),
+      model: (await cfg(env, "ai_model")) || "gemini-flash-lite-latest", limits: await limits(env),
       monthChars: await counter(env, `trm:${month()}`), aiToday: await counter(env, `ai:all:${d}`) });
   }
   if (p === "/admin/api/plan" && req.method === "POST") {

@@ -52,12 +52,12 @@ th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26p
 <span class="sp" style="flex:1"></span><input id="q" placeholder="Search users…" oninput="users()"></div>
 <div class="card tw" id="tbl"></div>
 <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:12px">
- <div class="card"><h2>Keyboard translator</h2><p class="mute" style="font-size:13px;margin-top:0">Text → Google Cloud Translation (first 500,000 characters a month free). Replies, voice messages and anything over the monthly cap → the cheapest Gemini model. Keys stay on the server; they are never shown again after saving.</p>
+ <div class="card"><h2>Keyboard translator</h2><p class="mute" style="font-size:13px;margin-top:0">Text → Google Cloud Translation (first 500,000 characters a month free). Replies are also Google (Singlish replies, voice messages and anything over the monthly cap → the cheapest Gemini model). Keys stay on the server; they are never shown again after saving.</p>
   <div id="aiinfo" class="mute" style="font-size:13px;margin-bottom:8px"></div>
   <div style="display:grid;gap:8px">
    <label>Cloud Translation API key <input id="ktr" placeholder="AIza… (leave empty = keep)" style="width:100%"></label>
    <label>Gemini API key <input id="kgm" placeholder="AIza… (leave empty = keep)" style="width:100%"></label>
-   <label>Gemini model <input id="kmd" placeholder="gemini-2.5-flash-lite" style="width:100%"></label>
+   <label>Gemini model <input id="kmd" placeholder="gemini-flash-lite-latest" style="width:100%"></label>
    <label>Limits (per install per day / month cap) <input id="klim" style="width:100%"></label>
    <button onclick="saveAI()">Save</button></div></div>
  <div class="card"><h2>Chat testers (test OTP)</h2><p class="mute" style="font-size:13px;margin-top:0">Only these numbers can sign in with the test code <b id="tcode"></b>. Everyone else needs a real SMS code.</p>
