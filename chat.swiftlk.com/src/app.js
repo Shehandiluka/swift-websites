@@ -220,7 +220,7 @@ async function voiceRoute(req, env) {
   const name = nameOf(b, target);
   const heard = parseJSON(await gemini(env, [{ inline_data: { mime_type: mime, data: audio } }, { text:
     `This is a voice message from a chat. Transcribe exactly what is said, in the original language and its own script ` +
-    `(Sinhala in Sinhala script, Hebrew in Hebrew script…), and detect the language. ${NO_ESC} ` +
+    `(Sinhala in Sinhala script, Hebrew in Hebrew script…), and detect the language. If there is no clear speech (silence, music, noise), return an empty transcript — never guess. ${NO_ESC} ` +
     `Respond with JSON only: {"transcript": "<what was said>", "code": "<ISO 639-1 code>"}` }], true)) || {};
   const transcript = (heard.transcript || "").trim();
   if (!transcript) return json({ transcript: null, source: heard.code || null, translation: "(කතාවක් ඇහුණේ නෑ)" });
