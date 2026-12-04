@@ -136,7 +136,22 @@ async function gemini(env, parts, wantJSON) {
   if (!t) fail(502, "ai_empty");
   return t;
 }
-function parseJSON(t) { try { return JSON.parse(t.replace(/^```(json)?|```$/g, "").trim()); } catch { return null; } }
+// Models sometimes write Sinhala as \u escapes, even broken ones (\u0dd). Be forgiving.
+const unU = v => typeof v === "string" ? v.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v;
+function parseJSON(t) {
+  const raw = t.replace(/^\s*```(json)?/i, "").replace(/```\s*$/, "").trim();
+  const clean = o => { if (o && typeof o === "object") for (const k of Object.keys(o)) o[k] = unU(o[k]); return o; };
+  try { return clean(JSON.parse(raw)); } catch {}
+  try { return clean(JSON.parse(raw.replace(/\\u(?![0-9a-fA-F]{4})[0-9a-fA-F]{0,3}/g, ""))); } catch {}
+  const o = {};
+  for (const m of raw.matchAll(/"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
+    let v = m[2].replace(/\\u(?![0-9a-fA-F]{4})[0-9a-fA-F]{0,3}/g, "");
+    try { v = JSON.parse('"' + v + '"'); } catch { v = unU(v).replace(/\\(["\\/])/g, "$1").replace(/\\n/g, "\n"); }
+    o[m[1]] = v;
+  }
+  return Object.keys(o).length ? o : null;
+}
+const NO_ESC = "Write every language in its own real characters (UTF-8). Never use \\u escape sequences.";
 
 async function cloudTranslate(env, text, target) {
   const key = env.TRANSLATE_KEY || await cfg(env, "translate_key");
@@ -168,7 +183,7 @@ async function translateRoute(req, env) {
   const out = await gemini(env, [{ text: `You are a translator for chat messages. Detect the language of MESSAGE and translate it into ${name} ` +
     `(write ${name} in its own script; Sinhala must be in Sinhala Unicode script, natural everyday Sinhala). ` +
     `If MESSAGE is Singlish (Sinhala written in Latin letters) treat it as Sinhala. Keep emojis, names and numbers. ` +
-    `Respond with JSON only: {"code": "<ISO 639-1 code of the message>", "translation": "<the translation>"}\n\nMESSAGE:\n${text}` }], true);
+    `${NO_ESC} Respond with JSON only: {"code": "<ISO 639-1 code of the message>", "translation": "<the translation>"}\n\nMESSAGE:\n${text}` }], true);
   const j = parseJSON(out);
   return json({ translation: (j && j.translation) || out, source: (j && j.code) || null, engine: "ai" });
 }
@@ -203,12 +218,21 @@ async function voiceRoute(req, env) {
   if (!target || !mime || !audio || audio.length > 3_000_000) fail(400, "bad_request");
   await guard(env, req, b, "vc", (await limits(env)).voice);
   const name = nameOf(b, target);
-  const out = await gemini(env, [{ inline_data: { mime_type: mime, data: audio } }, { text:
-    `This is a voice message from a chat. 1) Transcribe exactly what is said, in the original language and script. ` +
-    `2) Detect the language. 3) Translate it into ${name} (in its own script; Sinhala in Sinhala Unicode, natural everyday Sinhala). ` +
-    `Respond with JSON only: {"transcript": "<what was said>", "code": "<ISO 639-1 code>", "translation": "<the translation>"}` }], true);
-  const j = parseJSON(out) || {};
-  return json({ transcript: j.transcript || null, source: j.code || null, translation: j.translation || out });
+  const heard = parseJSON(await gemini(env, [{ inline_data: { mime_type: mime, data: audio } }, { text:
+    `This is a voice message from a chat. Transcribe exactly what is said, in the original language and its own script ` +
+    `(Sinhala in Sinhala script, Hebrew in Hebrew script…), and detect the language. ${NO_ESC} ` +
+    `Respond with JSON only: {"transcript": "<what was said>", "code": "<ISO 639-1 code>"}` }], true)) || {};
+  const transcript = (heard.transcript || "").trim();
+  if (!transcript) return json({ transcript: null, source: heard.code || null, translation: "(කතාවක් ඇහුණේ නෑ)" });
+  const L = await limits(env), monthKey = `trm:${month()}`;
+  if (heard.code !== target && (await counter(env, monthKey)) + transcript.length <= L.monthChars) {
+    const r = await cloudTranslate(env, transcript, target);
+    if (r) { await bump(env, monthKey, transcript.length, 40 * DAY); return json({ transcript, source: heard.code || r.source, translation: r.translation, engine: "google" }); }
+  }
+  if (heard.code === target) return json({ transcript, source: heard.code, translation: transcript });
+  const t2 = parseJSON(await gemini(env, [{ text: `Translate MESSAGE into ${name} (its own script; Sinhala must be natural everyday Sinhala). ${NO_ESC} ` +
+    `Respond with JSON only: {"translation": "<the translation>"}\n\nMESSAGE:\n${transcript}` }], true)) || {};
+  return json({ transcript, source: heard.code || null, translation: t2.translation || transcript });
 }
 
 // ---------------------------------------------------------------- installs (anonymous stats)
