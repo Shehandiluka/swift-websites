@@ -2,233 +2,312 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shehan — Full-stack developer &amp; founder of Swift Labs</title>
-<meta name="description" content="Shehan is a full-stack developer from Sri Lanka and founder of Swift Labs — builder of SwiftPayPOS, WealthFlow and SwiftClean.">
-<meta property="og:title" content="Shehan — Full-stack developer & founder of Swift Labs">
-<meta property="og:description" content="I build products people use every day: retail POS & ERP, personal finance and Windows tools.">
-<meta property="og:image" content="https://shehanx.me/assets/og.png">
-<meta property="og:url" content="https://shehanx.me/">
-<meta name="theme-color" content="#050a1a">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shehan Diluka (ShehanX) — Developer &amp; Entrepreneur</title>
+<meta name="description" content="Shehan Diluka is a software developer and founder of Swift Labs. He builds software, digital products and intelligent business solutions — SwiftPayPOS, Swift Akuru, WealthFlow and SwiftClean.">
+<meta name="author" content="Shehan Diluka">
+<meta name="theme-color" content="#060b1d">
+<meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://shehanx.me/">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="ShehanX">
+<meta property="og:title" content="Shehan Diluka — Developer & Entrepreneur">
+<meta property="og:description" content="I build software, digital products and intelligent business solutions. Founder of Swift Labs.">
+<meta property="og:url" content="https://shehanx.me/">
+<meta property="og:image" content="https://shehanx.me/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shehan Diluka — ShehanX">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shehan Diluka — Developer & Entrepreneur">
+<meta name="twitter:description" content="I build software, digital products and intelligent business solutions.">
+<meta name="twitter:image" content="https://shehanx.me/assets/og.jpg">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/theme.css">
-<style>
-  .hero-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 56px; align-items: center; }
-  .avatar { position: relative; width: min(300px, 100%); aspect-ratio: 1; margin-left: auto; border-radius: 32px; background: var(--grad); padding: 3px; }
-  .avatar-inner { width: 100%; height: 100%; border-radius: 30px; background: var(--navy-900); display: grid; place-items: center; overflow: hidden; position: relative; }
-  .avatar-inner .initials { font-family: var(--display); font-weight: 800; font-size: 8rem; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .avatar-inner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .avatar-badge { position: absolute; left: -22px; bottom: 28px; background: #fff; color: var(--ink); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); display: flex; gap: 10px; align-items: center; font-weight: 650; font-size: .9rem; }
-  .avatar-badge i { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 4px #dcfce7; }
-  .work-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  .work-card .shot { background: var(--navy-950); padding: 22px 22px 0; }
-  .work-card .shot img { width: 100%; aspect-ratio: 16 / 9.5; object-fit: cover; object-position: top left; border-radius: 10px 10px 0 0; border: 1px solid #1d2850; border-bottom: 0; }
-  .work-card .body { padding: 24px 26px 26px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-  .work-card .body .links-row { margin-top: auto; padding-top: 10px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-  .tag { font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--grad-soft); color: #3d4fd6; }
-  .stack { display: flex; flex-wrap: wrap; gap: 10px; }
-  .stack span { padding: 10px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); font-weight: 600; font-size: .92rem; box-shadow: var(--shadow); }
-  .step b { font-family: var(--display); font-size: 2.4rem; display: block; margin-bottom: 8px; }
-  .socials { display: flex; gap: 10px; margin-top: 26px; }
-  .socials a { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #dbe3ff; }
-  .socials a:hover { background: rgba(255,255,255,.14); }
-  .socials svg { width: 20px; height: 20px; }
-  @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; } .avatar { display: none; } }
-  .about-grid > div:first-child { }
-</style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Shehan","url":"https://shehanx.me","image":"https://shehanx.me/assets/me.jpg","jobTitle":"Full-stack developer & founder","worksFor":{"@type":"Organization","name":"Swift Labs","url":"https://swiftlabslk.com"},"email":"hello@shehanx.me","sameAs":["https://github.com/Shehandiluka"]}</script>
+<link rel="apple-touch-icon" href="/assets/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+<link rel="preload" as="image" href="/assets/me-960.webp" imagesrcset="/assets/me-560.webp 560w, /assets/me-960.webp 960w" imagesizes="(max-width: 600px) 92vw, 470px" fetchpriority="high">
+<link rel="stylesheet" href="/assets/site.css?v=2">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"Person","@id":"https://shehanx.me/#me","name":"Shehan Diluka","alternateName":"ShehanX","url":"https://shehanx.me/","image":"https://shehanx.me/assets/me.jpg","jobTitle":"Software Developer & Entrepreneur","email":"mailto:hello@shehanx.me","worksFor":{"@type":"Organization","name":"Swift Labs","url":"https://swiftlabslk.com/"},"knowsAbout":["Software development","React","TypeScript","Supabase","Cloudflare Workers","AI agents","Business automation"],"sameAs":["https://github.com/Shehandiluka"]},
+ {"@type":"WebSite","@id":"https://shehanx.me/#site","url":"https://shehanx.me/","name":"ShehanX","publisher":{"@id":"https://shehanx.me/#me"}}
+]}
+</script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="ambient" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
 
-<header class="nav">
+<header class="nav" id="nav">
   <div class="wrap">
-    <a href="#top" class="logo" aria-label="Shehan home">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2563ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><text x="20" y="27" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="800" font-size="17" fill="#fff">SX</text></svg>
-      <span data-cfg-text="displayName">Shehan</span>
+    <a href="#top" class="brand" aria-label="ShehanX — home">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3b82ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#bg)"/><path d="M24.6 12.4c-1.3-1.1-3-1.7-4.9-1.7-3.5 0-5.9 1.9-5.9 4.7 0 2.6 1.8 3.7 5 4.4l1.4.3c1.9.4 2.6.9 2.6 1.9 0 1.2-1.2 2-3 2-1.9 0-3.4-.8-4.3-2.1l-2.1 1.9c1.3 1.8 3.6 2.9 6.3 2.9 3.8 0 6.2-2 6.2-4.9 0-2.6-1.7-3.8-5.2-4.5l-1.3-.3c-1.7-.4-2.4-.8-2.4-1.8s1-1.8 2.7-1.8c1.4 0 2.6.5 3.4 1.4z" fill="#fff"/><path d="m26.5 23.5 5 5m0-5-5 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>Shehan<b>X</b></span>
     </a>
-    <nav class="nav-links"><a href="#about">About</a><a href="#work">Work</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav>
-    <a href="#contact" class="btn btn-primary">Hire me</a>
-    <button class="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#about">About</a><a href="#work">Work</a><a href="#skills">Skills</a><a href="#contact">Contact</a>
+      <a href="#contact" class="btn btn-primary m-cta">Contact Me</a>
+    </nav>
+    <a href="#contact" class="btn btn-primary btn-sm">Contact Me</a>
+    <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav">
+      <svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
   </div>
 </header>
 
-<section class="hero cine" id="top" data-pin="240" data-scene="hero">
-  <div class="pin-stage">
-    <div class="wrap hero-copy hero-grid">
-      <div>
-        <span class="pill"><b>Open</b> to projects &amp; collaborations</span>
-        <h1 style="margin-top:22px">Hi, I'm <span class="grad-text" data-cfg-text="displayName">Shehan</span>.<br>I build software people use every day.</h1>
-        <p class="lead" style="margin-top:22px">Full-stack developer and founder of <a href="https://swiftlabslk.com" style="color:#fff;font-weight:650">Swift Labs</a>. I design, build and run real products — from the first idea to production.</p>
-        <div class="cta-row"><a href="#work" class="btn btn-primary">See my work</a><a href="#contact" class="btn btn-ghost">Get in touch</a></div>
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="hero-status"><span class="pulse" aria-hidden="true"></span>Available for new projects</span>
+      <h1>Hi, I’m <span class="grad-text">Shehan Diluka</span>.<span class="line2">I build software, digital products, and intelligent business solutions.</span></h1>
+      <p class="hero-intro">Developer and founder of <a href="https://swiftlabslk.com" target="_blank" rel="noopener">Swift Labs</a>. I take products from the first idea to production — and keep them running for the people who use them every day.</p>
+      <div class="cta-row">
+        <a href="#work" class="btn btn-primary">Explore My Work<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="#contact" class="btn btn-ghost">Contact Me</a>
       </div>
-      <div class="avatar">
-        <div class="avatar-inner"><span class="initials">S</span><img src="/assets/me.jpg" alt="Photo of Shehan" data-fallback-hide></div>
-        <div class="avatar-badge"><i></i>Founder · Swift Labs</div>
+      <div class="socials">
+        <span>Find me</span>
+        <a class="icon-btn" href="https://github.com/Shehandiluka" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.8 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg></a>
+        <a class="icon-btn" href="mailto:hello@shehanx.me" aria-label="Email hello@shehanx.me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg></a>
+        <a class="icon-btn" href="https://swiftlabslk.com" target="_blank" rel="noopener" aria-label="Swift Labs website"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></a>
       </div>
     </div>
-    <div class="hero-device"><div class="tilt"><div class="fan">
-      <div class="window"><div class="window-bar"><i></i><i></i><i></i></div><img src="/assets/wealth.webp" alt="WealthFlow" width="1200" height="560"></div>
-      <div class="window"><div class="window-bar"><i></i><i></i><i></i></div><img src="/assets/pos.webp" alt="SwiftPayPOS" width="1200" height="660"></div>
-      <div class="window"><div class="window-bar"><i></i><i></i><i></i></div><img src="/assets/clean.webp" alt="SwiftClean" width="1180" height="733"></div>
-    </div></div></div>
-    <div class="scroll-hint">Scroll</div>
+
+    <div class="portrait">
+      <div class="portrait-frame">
+        <picture>
+          <img src="/assets/me-960.webp" srcset="/assets/me-560.webp 560w, /assets/me-960.webp 960w" sizes="(max-width: 600px) 92vw, 470px" width="960" height="1200" alt="Portrait of Shehan Diluka" fetchpriority="high" decoding="async">
+        </picture>
+      </div>
+      <div class="float-card fc-1"><span class="fc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><div><b>Founder · Swift Labs</b><small>Software &amp; digital products</small></div></div>
+      <div class="float-card fc-2"><span class="fc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><div><b>4 products</b><small>built &amp; maintained</small></div></div>
+    </div>
   </div>
-</section>
-<section class="stats-band">
-  <div class="wrap">
-    <div class="stats" data-scrub>
-      <div><b data-count="3">3</b><span>Products shipped</span></div>
-      <div><b data-count="55" data-suffix="+">55+</b><span>Screens in SwiftPayPOS</span></div>
-      <div><b data-count="10" data-suffix="+">10+</b><span>AI agents &amp; bots built</span></div>
-      <div><b>Full-stack</b><span>Design → code → cloud</span></div>
+
+  <div class="wrap" style="margin-top:clamp(48px,7vw,88px)">
+    <div class="stats reveal">
+      <div><b class="grad-text">4</b><span>Products built</span></div>
+      <div><b class="grad-text">55+</b><span>Screens in SwiftPayPOS</span></div>
+      <div><b class="grad-text">10+</b><span>AI agents &amp; bots built</span></div>
+      <div><b class="grad-text">5</b><span>Platforms: web, iOS, Android, Windows, cloud</span></div>
     </div>
   </div>
 </section>
 
+<div class="divider"></div>
 
-<section id="about" class="section-white">
-  <div class="wrap grid g2" style="gap:56px;align-items:start">
-    <div class="section-head" data-scrub style="margin:0">
+<!-- ============ ABOUT ============ -->
+<section class="section" id="about" aria-labelledby="about-h">
+  <div class="wrap about-grid">
+    <figure class="about-photo reveal" style="margin:0">
+      <img src="/assets/me-sq.webp" width="640" height="640" alt="Shehan Diluka at his desk" loading="lazy" decoding="async">
+      <figcaption><b>Shehan Diluka</b><span>Developer &amp; Entrepreneur · Founder of Swift Labs</span></figcaption>
+    </figure>
+    <div class="about-copy reveal">
       <span class="eyebrow">About me</span>
-      <h2>I turn real problems into working products.</h2>
-    </div>
-    <div  data-scrub style="display:grid;gap:16px">
-      <p class="lead">I'm a self-driven developer from Galle, Sri Lanka. My work started with a practical need — my own shop needed a better point-of-sale system — and grew into Swift Labs, a software company with three products.</p>
-      <p style="color:var(--ink-2)">I enjoy the whole journey: understanding how people actually work, designing simple screens, writing the code, wiring up the cloud and AI, and supporting users after launch. I care about speed, clean design and getting the small details right — like a receipt that prints perfectly on a 55&nbsp;mm thermal printer.</p>
-      <p style="color:var(--ink-2)">Alongside Swift Labs, I build automation tools, AI agents and custom business systems for clients.</p>
+      <h2 id="about-h">I turn real problems into <span class="grad-text">working products</span>.</h2>
+      <p>It started with a practical need — my own shop needed a better point-of-sale system. That project grew into Swift Labs, where I design, build and run software for businesses and everyday users.</p>
+      <p>I work across the whole stack: understanding how people actually work, designing simple screens, writing the code, wiring up the cloud and AI, and supporting users after launch.</p>
+      <ul class="focus">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><div><b>Software development</b><span>Web, mobile and Windows apps</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/></svg><div><b>Digital products</b><span>From idea to launch and beyond</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><div><b>Business automation</b><span>Workflows, bots and integrations</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg><div><b>AI-assisted development</b><span>AI agents inside real products</span></div></li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section id="work" class="section-white" style="padding-bottom:64px">
+<div class="divider"></div>
+
+<!-- ============ WORK ============ -->
+<section class="section" id="work" aria-labelledby="work-h">
   <div class="wrap">
-    <div class="section-head" data-scrub style="margin-bottom:0">
+    <div class="section-head reveal">
       <span class="eyebrow">Featured work</span>
-      <h2>Products I've built and run.</h2>
-      <p class="lead">All three are live and used every day. Keep scrolling — each one plays like a short film.</p>
+      <h2 id="work-h">Products I’ve built and run.</h2>
+      <p>Each one solves a real problem for real users. Open a project for the full story — features, stack and the challenges along the way.</p>
     </div>
-  </div>
-</section>
 
-<section class="story" data-pin="420" data-scene="story" data-glows="rgba(61,90,255,.42)|rgba(34,211,238,.30)|rgba(124,92,255,.40)">
-  <div class="pin-stage">
-    <div class="story-head">Featured work</div>
-    <div class="wrap story-grid">
-      <div class="story-texts">
-        <article class="story-text">
-          <div class="product-tag"><div class="mark" style="background:linear-gradient(120deg,#2563ff,#8b5cf6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg></div><span>01 · Retail &amp; ERP</span></div>
+    <div class="projects">
+      <article class="project reveal" style="--tint:rgba(59,130,255,.32)">
+        <div class="project-shot"><div class="browser"><div class="browser-bar"><i></i><i></i><i></i></div><img src="/assets/pos-720.webp" srcset="/assets/pos-720.webp 720w, /assets/pos-1200.webp 1200w" sizes="(max-width: 900px) 92vw, 560px" width="1200" height="660" alt="SwiftPayPOS dashboard" loading="lazy" decoding="async"></div></div>
+        <div class="project-body">
+          <div class="project-meta"><span class="chip">Retail POS &amp; ERP</span><span class="status live"><i></i>Live · in daily use</span></div>
           <h3>SwiftPayPOS</h3>
-          <p class="lead">A retail business operating system I designed and built end to end — now running real shops every day.</p>
-          <ul class="ticks">
-            <li>POS billing, stock, multi-branch and accounting</li>
-            <li>Online storefront for every shop</li>
-            <li>A team of AI agents watching sales, stock and cash</li>
-            <li>React · TypeScript · Supabase · Edge Functions · Cloudflare</li>
-          </ul>
-          <div class="links-row"><a href="https://swiftpaypos.com" class="btn btn-primary" target="_blank" rel="noopener">Visit site</a><a href="https://swiftlabslk.com/#swiftpaypos" class="text-link" target="_blank" rel="noopener">Details →</a></div>
-        </article>
-        <article class="story-text">
-          <div class="product-tag"><div class="mark" style="background:linear-gradient(120deg,#22d3ee,#2563ff)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div><span>02 · Personal finance</span></div>
+          <p>A retail business operating system — billing, stock, multi-branch accounting, online storefronts and AI agents that watch sales, stock and cash.</p>
+          <div class="stack-row"><span class="chip">React</span><span class="chip">TypeScript</span><span class="chip">Supabase</span><span class="chip">Edge Functions</span><span class="chip">Cloudflare</span></div>
+          <div class="project-actions"><a class="btn btn-primary btn-sm" href="https://swiftpaypos.com" target="_blank" rel="noopener">View Project</a><button class="btn btn-ghost btn-sm" type="button" data-project="swiftpaypos">Details</button></div>
+        </div>
+      </article>
+
+      <article class="project reveal" style="--tint:rgba(139,92,246,.34)">
+        <div class="project-shot"><div class="browser"><div class="browser-bar"><i></i><i></i><i></i></div><img src="/assets/akuru-720.webp" srcset="/assets/akuru-720.webp 720w, /assets/akuru-1200.webp 1200w" sizes="(max-width: 900px) 92vw, 560px" width="1200" height="720" alt="Swift Akuru Sinhala keyboard website" loading="lazy" decoding="async"></div></div>
+        <div class="project-body">
+          <div class="project-meta"><span class="chip">Mobile keyboard</span><span class="status live"><i></i>Android APK available</span></div>
+          <h3>Swift Akuru</h3>
+          <p>A Sinhala keyboard for Android and iPhone — Singlish, Wijesekara and English typing, smart suggestions, and chat &amp; voice-message translation inside the keyboard.</p>
+          <div class="stack-row"><span class="chip">Kotlin</span><span class="chip">Swift</span><span class="chip">Cloudflare Workers</span><span class="chip">D1</span><span class="chip">Gemini</span></div>
+          <div class="project-actions"><a class="btn btn-primary btn-sm" href="https://akuru.swiftlabslk.com" target="_blank" rel="noopener">View Project</a><button class="btn btn-ghost btn-sm" type="button" data-project="swiftakuru">Details</button></div>
+        </div>
+      </article>
+
+      <article class="project reveal" style="--tint:rgba(34,211,238,.24)">
+        <div class="project-shot"><div class="browser"><div class="browser-bar"><i></i><i></i><i></i></div><img src="/assets/wealth-720.webp" srcset="/assets/wealth-720.webp 720w, /assets/wealth-1200.webp 1200w" sizes="(max-width: 900px) 92vw, 560px" width="1200" height="560" alt="WealthFlow overview screen" loading="lazy" decoding="async"></div></div>
+        <div class="project-body">
+          <div class="project-meta"><span class="chip">Personal finance</span><span class="status beta"><i></i>Private beta</span></div>
           <h3>WealthFlow</h3>
-          <p class="lead">A money manager for accounts, cards and cash — with automation that turns bank SMS into ready-to-confirm drafts.</p>
-          <ul class="ticks">
-            <li>Accounts, budgets, categories and reports</li>
-            <li>Bank SMS → drafts through Apple Shortcuts</li>
-            <li>Split one payment into many expenses</li>
-            <li>React · Vite · Supabase · Cloudflare Workers</li>
-          </ul>
-          <div class="links-row"><a class="btn btn-primary" data-cfg="wealthflowUrl" data-fallback="https://swiftlabslk.com/#wealthflow" data-fallback-text="Learn more" target="_blank" rel="noopener"><span class="t">Open app</span></a><a href="https://swiftlabslk.com/#wealthflow" class="text-link" target="_blank" rel="noopener">Details →</a></div>
-        </article>
-        <article class="story-text">
-          <div class="product-tag"><div class="mark" style="background:linear-gradient(120deg,#2563ff,#06b6d4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></div><span>03 · Windows desktop</span></div>
+          <p>A money manager for accounts, cards and cash — with automation that turns bank SMS into ready-to-confirm drafts.</p>
+          <div class="stack-row"><span class="chip">React</span><span class="chip">Vite</span><span class="chip">Supabase</span><span class="chip">Cloudflare Workers</span></div>
+          <div class="project-actions"><a class="btn btn-primary btn-sm" href="https://swiftlabslk.com/#wealthflow" target="_blank" rel="noopener">View Project</a><button class="btn btn-ghost btn-sm" type="button" data-project="wealthflow">Details</button></div>
+        </div>
+      </article>
+
+      <article class="project reveal" style="--tint:rgba(37,99,255,.28)">
+        <div class="project-shot"><div class="browser"><div class="browser-bar"><i></i><i></i><i></i></div><img src="/assets/clean-720.webp" srcset="/assets/clean-720.webp 720w, /assets/clean-1200.webp 1200w" sizes="(max-width: 900px) 92vw, 560px" width="1180" height="733" alt="SwiftClean Health Check screen" loading="lazy" decoding="async"></div></div>
+        <div class="project-body">
+          <div class="project-meta"><span class="chip">Windows desktop</span><span class="status dev"><i></i>Built · public release soon</span></div>
           <h3>SwiftClean</h3>
-          <p class="lead">A PC cleaner and optimizer for Windows 10/11 with every pro tool included.</p>
-          <ul class="ticks">
-            <li>One-click Health Check and Custom Clean</li>
-            <li>Registry repair with automatic backups</li>
-            <li>Software &amp; driver updates, startup manager, monitoring</li>
-            <li>Electron · Node.js · PowerShell · NSIS installer</li>
-          </ul>
-          <div class="links-row"><a class="btn btn-primary" data-cfg="swiftcleanDownload" data-fallback="https://swiftlabslk.com/#swiftclean" data-fallback-text="Learn more"><span class="t">Download</span></a><a href="https://swiftlabslk.com/#swiftclean" class="text-link" target="_blank" rel="noopener">Details →</a></div>
-        </article>
-      </div>
-      <div class="story-visual">
-        <div class="window"><div class="window-bar"><i></i><i></i><i></i></div>
-          <div class="story-imgs">
-            <img class="story-img" src="/assets/pos.webp" alt="SwiftPayPOS dashboard" width="1200" height="660">
-            <img class="story-img" src="/assets/wealth.webp" alt="WealthFlow overview" width="1200" height="560">
-            <img class="story-img" src="/assets/clean.webp" alt="SwiftClean Health Check" width="1180" height="733">
-          </div>
+          <p>A PC cleaner and optimizer for Windows 10 and 11 — health check, custom clean, registry repair with backups and a startup manager.</p>
+          <div class="stack-row"><span class="chip">Electron</span><span class="chip">Node.js</span><span class="chip">PowerShell</span><span class="chip">NSIS</span></div>
+          <div class="project-actions"><a class="btn btn-primary btn-sm" href="https://swiftlabslk.com/#swiftclean" target="_blank" rel="noopener">View Project</a><button class="btn btn-ghost btn-sm" type="button" data-project="swiftclean">Details</button></div>
         </div>
+      </article>
+    </div>
+
+    <div class="other">
+      <h3 class="reveal">Also built for clients &amp; my own businesses</h3>
+      <div class="other-grid">
+        <div class="mini reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h4>Workforce management</h4><p>HR, QR-code attendance, timesheets, payroll and payslips for an overseas employer.</p></div>
+        <div class="mini reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div><h4>Market analysis tools</h4><p>A Colombo Stock Exchange analyzer and AI-assisted trading bots with Telegram alerts.</p></div>
+        <div class="mini reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></div><h4>Print automation</h4><p>A WhatsApp agent that turns customer photos into print-ready page layouts.</p></div>
       </div>
     </div>
-    <div class="wrap story-dots"><button type="button"><span></span>SwiftPayPOS</button><button type="button"><span></span>WealthFlow</button><button type="button"><span></span>SwiftClean</button></div>
   </div>
 </section>
 
-<section class="more-projects">
-  <div class="wrap">
-    <h3 data-scrub style="margin:0 0 22px;font-size:1.5rem">More projects</h3>
+<div class="divider"></div>
 
-    <div class="grid g3">
-      <div class="card" data-scrub><div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></div><h3>Workforce Management</h3><p style="margin-top:8px">HR, QR-code attendance, timesheets, payroll and payslips for an overseas employer.</p></div>
-      <div class="card" data-scrub><div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div><h3>Market analysis tools</h3><p style="margin-top:8px">A Colombo Stock Exchange analyzer and AI-assisted trading bots with Telegram alerts, running in the cloud.</p></div>
-      <div class="card" data-scrub><div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></div><h3>Print automation</h3><p style="margin-top:8px">A cloud printing service and a WhatsApp agent that turns customer photos into print-ready pages.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="skills" class="section-white">
+<!-- ============ SKILLS ============ -->
+<section class="section" id="skills" aria-labelledby="skills-h">
   <div class="wrap">
-    <div class="section-head" data-scrub>
+    <div class="section-head reveal">
       <span class="eyebrow">Skills &amp; tools</span>
-      <h2>From the first screen to the cloud.</h2>
+      <h2 id="skills-h">From the first screen to the cloud.</h2>
+      <p>The stack I use every day to design, build and ship.</p>
     </div>
-    <div class="stack" data-scrub>
-      <span>React</span><span>TypeScript</span><span>JavaScript</span><span>Node.js</span><span>Vite</span><span>Tailwind CSS</span><span>Electron</span><span>Python</span><span>PostgreSQL</span><span>Supabase</span><span>Edge Functions</span><span>Cloudflare Workers</span><span>AWS EC2</span><span>Claude &amp; Gemini AI</span><span>AI agents</span><span>Telegram &amp; WhatsApp APIs</span><span>PowerShell</span><span>Git &amp; GitHub Actions</span><span>UI / UX design</span>
+    <div class="skills">
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><h3>Frontend</h3><span>Interfaces people enjoy</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#0ea5c6">Re</i>React</span><span class="skill"><i style="--c:#2f74c0">TS</i>TypeScript</span><span class="skill"><i style="--c:#c9a400">JS</i>JavaScript</span><span class="skill"><i style="--c:#7c5cff">Vi</i>Vite</span><span class="skill"><i style="--c:#0891b2">Tw</i>Tailwind CSS</span></div>
+      </div>
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span><div><h3>Backend &amp; cloud</h3><span>APIs that stay up</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#3c873a">No</i>Node.js</span><span class="skill"><i style="--c:#475569">API</i>REST APIs</span><span class="skill"><i style="--c:#3ecf8e">Fn</i>Edge Functions</span><span class="skill"><i style="--c:#f38020">CF</i>Cloudflare Workers</span></div>
+      </div>
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><div><h3>Database</h3><span>Reliable data</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#336791">Pg</i>PostgreSQL</span><span class="skill"><i style="--c:#3ecf8e">Sb</i>Supabase</span><span class="skill"><i style="--c:#f38020">D1</i>Cloudflare D1</span></div>
+      </div>
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span><div><h3>AI &amp; automation</h3><span>Smarter workflows</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#c96442">Cl</i>Claude</span><span class="skill"><i style="--c:#4285f4">Ge</i>Gemini</span><span class="skill"><i style="--c:#8b5cf6">Ag</i>AI Agents</span><span class="skill"><i style="--c:#229ed9">Tg</i>Telegram &amp; WhatsApp bots</span></div>
+      </div>
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span><div><h3>Mobile &amp; desktop</h3><span>Native where it matters</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#7f52ff">Kt</i>Kotlin (Android)</span><span class="skill"><i style="--c:#f05138">Sw</i>Swift (iOS)</span><span class="skill"><i style="--c:#47848f">El</i>Electron</span></div>
+      </div>
+      <div class="skill-group reveal">
+        <header><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><div><h3>Tools</h3><span>Shipping, every day</span></div></header>
+        <div class="skill-list"><span class="skill"><i style="--c:#f05032">Gt</i>Git</span><span class="skill"><i style="--c:#24292f">GH</i>GitHub &amp; Actions</span><span class="skill"><i style="--c:#2671be">PS</i>PowerShell</span></div>
+      </div>
     </div>
-    <div class="grid g3" style="margin-top:64px">
-      <div class="card step" data-scrub><b class="grad-text">01</b><h3>Understand</h3><p style="margin-top:8px">I start with how you work today — the real steps, the pain points, the numbers that matter.</p></div>
-      <div class="card step" data-scrub><b class="grad-text">02</b><h3>Build</h3><p style="margin-top:8px">Fast, clean, tested software, delivered in small steps you can try and give feedback on.</p></div>
-      <div class="card step" data-scrub><b class="grad-text">03</b><h3>Run &amp; improve</h3><p style="margin-top:8px">Hosting, backups, monitoring and steady improvements after launch — not just a handover.</p></div>
-    </div>
+
+    <ol class="process" style="list-style:none;padding:0;margin-top:16px">
+      <li class="reveal"><b>01</b><h4>Understand</h4><p>How you work today — the real steps, the pain points and the numbers that matter.</p></li>
+      <li class="reveal"><b>02</b><h4>Build</h4><p>Fast, clean software, delivered in small steps you can try and give feedback on.</p></li>
+      <li class="reveal"><b>03</b><h4>Run &amp; improve</h4><p>Hosting, monitoring and steady improvements after launch — not just a handover.</p></li>
+    </ol>
   </div>
 </section>
 
-<section id="contact">
+<!-- ============ CONTACT ============ -->
+<section class="section" id="contact" aria-labelledby="contact-h" style="padding-bottom:0">
   <div class="wrap">
-    <div class="contact-card" data-scrub>
-      <div>
-        <span class="eyebrow" style="color:#8fb3ff">Contact</span>
-        <h2 style="margin-top:14px">Have an idea? Let's build it.</h2>
-        <p style="margin-top:14px;font-size:1.08rem">Custom business systems, automation, AI agents or a product of your own — tell me what you need.</p>
+    <div class="contact-shell reveal">
+      <div class="contact-info">
+        <span class="eyebrow">Contact</span>
+        <h2 id="contact-h">Have an idea? <span class="grad-text">Let’s build it.</span></h2>
+        <p>Custom business systems, automation, AI agents or a product of your own — tell me what you need and I’ll reply by email.</p>
+        <div class="contact-list">
+          <a href="mailto:hello@shehanx.me"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg></span><span><small>Email</small><strong>hello@shehanx.me</strong></span></a>
+          <a href="https://swiftlabslk.com" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span><small>Company</small><strong>swiftlabslk.com</strong></span></a>
+          <div><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><small>Swift Labs</small><strong>Galle, Sri Lanka</strong></span></div>
+        </div>
         <div class="socials">
-          <a href="https://github.com/Shehandiluka" data-cfg="github" aria-label="GitHub" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.8 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg></a>
-          <a data-cfg="linkedin" data-hide-empty aria-label="LinkedIn" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.3V9h3.4v1.6h.1c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5v6.2zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM7.1 20.5H3.5V9h3.6v11.5zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z"/></svg></a>
-          <a data-cfg="facebook" data-hide-empty aria-label="Facebook" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z"/></svg></a>
+          <a class="icon-btn" href="https://github.com/Shehandiluka" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.8 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg></a>
+          <a class="icon-btn" href="mailto:hello@shehanx.me" aria-label="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg></a>
+          <a class="icon-btn" href="https://swiftlabslk.com" target="_blank" rel="noopener" aria-label="Swift Labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></a>
         </div>
       </div>
-      <div class="contact-list">
-        <a href="mailto:hello@shehanx.me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg><div><small>Email</small>hello@shehanx.me</div></a>
-        <a href="https://swiftlabslk.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><small>My company</small>swiftlabslk.com</div></a>
-        <a href="https://maps.google.com/?q=Galle,Sri+Lanka" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><div><small>Based in</small>Galle, Sri Lanka</div></a>
-      </div>
+
+      <form class="form" id="contact-form" novalidate>
+        <h3>Send a message</h3>
+        <div class="row">
+          <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" maxlength="100" required placeholder="Jane Perera"><span class="err" aria-live="polite"></span></div>
+          <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" maxlength="200" required placeholder="you@company.com"><span class="err" aria-live="polite"></span></div>
+        </div>
+        <div class="field"><label for="f-topic">What’s it about?</label>
+          <select id="f-topic" name="topic">
+            <option>A new project</option><option>Business system / automation</option><option>AI agent or chatbot</option><option>One of my products</option><option>Something else</option>
+          </select></div>
+        <div class="field"><label for="f-msg">Message</label><textarea id="f-msg" name="message" maxlength="5000" required placeholder="Tell me a little about what you need…"></textarea><span class="err" aria-live="polite"></span></div>
+        <div class="hp" aria-hidden="true"><label for="f-web">Website</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="alert" id="form-alert" role="status" aria-live="polite"></div>
+        <div class="form-foot">
+          <button class="btn btn-primary" type="submit"><span class="spinner" aria-hidden="true"></span><span class="lbl">Send message</span></button>
+          <span class="form-note">I usually reply within 1–2 days.</span>
+        </div>
+      </form>
     </div>
   </div>
 </section>
+</main>
 
 <footer>
-  <div class="wrap foot-bottom" style="margin-top:0;border-top:0;padding-top:0">
-    <span>© <span data-year>2026</span> <span data-cfg-text="fullName">Shehan</span>. Built with care in Sri Lanka.</span>
-    <span><a href="https://swiftlabslk.com">Swift Labs</a> · <a href="https://swiftpaypos.com">SwiftPayPOS</a></span>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a href="#top" class="brand" aria-label="ShehanX — back to top">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#bg)"/><path d="M24.6 12.4c-1.3-1.1-3-1.7-4.9-1.7-3.5 0-5.9 1.9-5.9 4.7 0 2.6 1.8 3.7 5 4.4l1.4.3c1.9.4 2.6.9 2.6 1.9 0 1.2-1.2 2-3 2-1.9 0-3.4-.8-4.3-2.1l-2.1 1.9c1.3 1.8 3.6 2.9 6.3 2.9 3.8 0 6.2-2 6.2-4.9 0-2.6-1.7-3.8-5.2-4.5l-1.3-.3c-1.7-.4-2.4-.8-2.4-1.8s1-1.8 2.7-1.8c1.4 0 2.6.5 3.4 1.4z" fill="#fff"/><path d="m26.5 23.5 5 5m0-5-5 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>Shehan<b>X</b></span>
+        </a>
+        <p>Shehan Diluka — developer &amp; entrepreneur. Building software, digital products and intelligent business solutions with Swift Labs.</p>
+      </div>
+      <nav aria-label="Footer"><a href="#about">About</a><a href="#work">Work</a><a href="#skills">Skills</a><a href="#contact">Contact</a><a href="https://swiftlabslk.com" target="_blank" rel="noopener">Swift Labs</a><a href="https://github.com/Shehandiluka" target="_blank" rel="noopener">GitHub</a></nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span data-year>2026</span> Shehan Diluka · ShehanX</span>
+      <span><a href="https://swiftlabslk.com" target="_blank" rel="noopener">Swift Labs</a> · <a href="https://swiftpaypos.com" target="_blank" rel="noopener">SwiftPayPOS</a> · <a href="https://akuru.swiftlabslk.com" target="_blank" rel="noopener">Swift Akuru</a></span>
+    </div>
   </div>
 </footer>
 
-<script src="/assets/site-config.js"></script>
-<script src="/assets/site.js"></script>
+<dialog class="pd" id="pd" aria-labelledby="pd-title">
+  <div class="pd-head">
+    <div><h2 id="pd-title"></h2><span class="status" id="pd-status"><i></i><span></span></span></div>
+    <button class="pd-close" type="button" aria-label="Close details" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="pd-body" id="pd-body"></div>
+</dialog>
+
+<script src="/assets/main.js?v=2" defer></script>
 </body>
 </html>
