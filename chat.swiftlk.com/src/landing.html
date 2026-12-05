@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swift Akuru — සිංහල Keyboard | Singlish • Wijesekara • English</title>
+<meta name="description" content="Swift Akuru: වේගවත් සිංහල keyboard එක. Singlish, විජේසේකර, English, සිංහල වචන 80,000ක suggestions, chat translate සහ voice message translate. Made in Sri Lanka by Swift Labs.">
+<meta property="og:title" content="Swift Akuru — සිංහල Keyboard">
+<meta property="og:description" content="Singlish • Wijesekara • English • Smart suggestions • Chat translate. Swift Labs, Sri Lanka.">
+<meta property="og:url" content="https://akuru.swiftlabslk.com/">
+<link rel="icon" href="data:image/png;base64,__LOGO__">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;800&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0a12;--card:#15131f;--line:#262236;--fg:#f3f1fa;--sub:#a7a1bd;--acc:#8b5cf6;--acc2:#22d3ee;--key:#2c2b34;--key2:#3a3944}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:"Plus Jakarta Sans","Noto Sans Sinhala",system-ui,sans-serif;background:var(--bg);color:var(--fg);line-height:1.6;overflow-x:hidden}
+.si{font-family:"Noto Sans Sinhala","Plus Jakarta Sans",sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+nav{position:sticky;top:0;z-index:10;background:rgba(11,10,18,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.06)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.links{display:flex;gap:26px;font-size:14px;color:var(--sub)} .links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;font-weight:700;font-size:15px;transition:.2s;border:1px solid transparent}
+.btn-p{background:linear-gradient(135deg,#7c3aed,#4f46e5);box-shadow:0 10px 30px -10px #7c3aed}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 16px 40px -12px #7c3aed}
+.btn-g{border-color:var(--line);color:var(--sub);background:rgba(255,255,255,.02);cursor:default}
+.btn small{display:block;font-size:11px;font-weight:600;opacity:.75}
+.hero{position:relative;padding:72px 0 60px}
+.hero:before{content:"";position:absolute;inset:-200px -20% auto;height:720px;background:radial-gradient(600px 380px at 25% 30%,rgba(124,58,237,.35),transparent 70%),radial-gradient(500px 340px at 80% 20%,rgba(34,211,238,.18),transparent 70%);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:50px;align-items:center}
+.pill{display:inline-flex;gap:8px;align-items:center;padding:6px 14px;border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--sub);background:rgba(255,255,255,.03)}
+.pill b{color:#c4b5fd}
+h1{font-size:clamp(38px,5.4vw,64px);line-height:1.12;margin:20px 0 18px;letter-spacing:-.02em;font-weight:800}
+h1 .grad{background:linear-gradient(90deg,#c4b5fd,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:18px;color:var(--sub);max-width:540px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.meta{margin-top:22px;font-size:13px;color:var(--sub);display:flex;gap:18px;flex-wrap:wrap}
+.meta span:before{content:"✓ ";color:#34d399}
+/* phone */
+.phone{justify-self:center;width:330px;border-radius:44px;padding:12px;background:linear-gradient(160deg,#2a2640,#0f0d18);box-shadow:0 40px 90px -30px rgba(124,58,237,.6),inset 0 0 0 1px rgba(255,255,255,.08)}
+.screen{border-radius:34px;overflow:hidden;background:#0e1a17;height:640px;display:flex;flex-direction:column}
+.chat{flex:1;padding:22px 14px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(#0f1c19,#0b1513)}
+.bub{max-width:78%;padding:9px 13px;border-radius:16px;font-size:14px}
+.in{background:#1f2c33;align-self:flex-start;border-top-left-radius:4px}
+.out{background:#005c4b;align-self:flex-end;border-top-right-radius:4px}
+.input{margin:0 10px 8px;background:#1f2c33;border-radius:22px;padding:10px 14px;min-height:42px;font-size:15px;display:flex;align-items:center}
+.caret{display:inline-block;width:2px;height:18px;background:#22d3ee;margin-left:2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.kb{background:linear-gradient(#1c1b22,#121118);padding:6px 4px 10px}
+.bar{display:flex;height:38px;align-items:center;gap:4px;padding:0 4px 4px}
+.bar img{width:28px;height:28px;border-radius:7px}
+.sug{flex:1;text-align:center;font-size:15px;color:#ddd;border-radius:9px;padding:5px 0;transition:.15s}
+.sug.on{background:var(--key);color:#fff;font-weight:700}
+.row{display:flex;justify-content:center;gap:4px;margin:6px 0}
+.k{width:27px;height:40px;border-radius:7px;background:var(--key);display:flex;align-items:center;justify-content:center;font-size:17px;color:#f2f1f6;position:relative;box-shadow:0 1.5px 0 rgba(0,0,0,.4);transition:background .08s,transform .08s}
+.k i{position:absolute;top:2px;right:4px;font-size:8px;color:#a79bd0;font-style:normal}
+.k.w{width:42px;background:var(--key2);font-size:13px}
+.k.sp{width:150px;font-size:12px;color:#bbb}
+.k.en{width:50px;background:var(--acc)}
+.k.hit{background:#6d5bb5;transform:translateY(1px)}
+.k.sh{color:var(--acc2)}
+/* sections */
+section{padding:90px 0}
+.eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa;font-weight:700}
+h2{font-size:clamp(28px,3.6vw,42px);line-height:1.2;margin:10px 0 14px;letter-spacing:-.01em}
+.sec-lead{color:var(--sub);max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;transition:.25s}
+.card:hover{transform:translateY(-4px);border-color:#3b3456}
+.ic{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(135deg,rgba(124,58,237,.25),rgba(34,211,238,.12));margin-bottom:16px}
+.card h3{font-size:19px;margin-bottom:8px}
+.card p{color:var(--sub);font-size:15px}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:40px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.ex .r{font-family:ui-monospace,monospace;color:#a7a1bd;font-size:14px}
+.ex .s{font-size:24px;margin-top:6px}
+.ex .arrow{color:#a78bfa;margin:0 8px}
+.tr{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;margin-top:40px}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+.tcard .from{font-size:12px;color:#a78bfa;font-weight:700;letter-spacing:.06em}
+.tcard .msg{font-size:18px;margin:6px 0 14px}
+.tcard .hr{height:1px;background:var(--line);margin:14px 0}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;position:relative}
+.step:before{counter-increment:s;content:counter(s);position:absolute;top:-14px;left:22px;width:30px;height:30px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.step h3{font-size:17px;margin:6px 0}
+.step p{color:var(--sub);font-size:14px}
+.priv{background:linear-gradient(135deg,rgba(124,58,237,.16),rgba(34,211,238,.06));border:1px solid #2f2847;border-radius:28px;padding:44px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.priv ul{list-style:none;display:grid;gap:12px}
+.priv li{display:flex;gap:10px;color:#ddd8ee}
+.priv li:before{content:"🔒"}
+.dl{text-align:center}
+.dl .cta{justify-content:center}
+footer{border-top:1px solid var(--line);padding:34px 0;color:var(--sub);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a:hover{color:#fff}
+@media (max-width:900px){.hero .wrap,.tr,.priv{grid-template-columns:1fr}.grid,.steps{grid-template-columns:1fr 1fr}.links{display:none}.phone{margin-top:10px}}
+@media (max-width:600px){.grid,.steps,.demo{grid-template-columns:1fr}section{padding:64px 0}.priv{padding:28px}.phone{width:310px}.k{width:25px}.k.sp{width:136px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="#" class="brand"><img src="data:image/png;base64,__LOGO__" alt="">Swift Akuru</a>
+  <div class="links si"><a href="#features">විශේෂාංග</a><a href="#translate">Translate</a><a href="#privacy">Privacy</a><a href="#download">Download</a></div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <span class="pill si">🇱🇰 ලංකාවේ හැදුවා · <b>Swift Labs</b></span>
+    <h1 class="si">සිංහල,<br><span class="grad">ඔබ කතා කරන විදියටම.</span></h1>
+    <p class="lead si">Singlish වලින් type කරන්න — Swift Akuru ඒක ලස්සන සිංහලට හරවනවා. වචන 80,000ක dictionary එක, ඔබෙන්ම ඉගෙන ගන්න suggestions, chat translate සහ voice message translate — එකම keyboard එකක.</p>
+    <div class="cta">
+      <a class="btn btn-p si" href="/download/android">⬇ Android සඳහා Download <small>APK · නොමිලේ</small></a>
+      <span class="btn btn-g si">▶ Google Play <small>ඉක්මනින්</small></span>
+      <span class="btn btn-g si"> iPhone <small>ඉක්මනින්</small></span>
+    </div>
+    <div class="meta si"><span>දැන්වීම් නෑ</span><span>Type කරන දේ phone එකේම</span><span>නොමිලේ</span></div>
+  </div>
+  <div class="phone" aria-hidden="true"><div class="screen">
+    <div class="chat si">
+      <div class="bub in">Oya heta enawada? 😊</div>
+      <div class="bub out" id="sent" style="display:none"></div>
+    </div>
+    <div class="input si"><span id="typed"></span><span id="comp" style="color:#8fe3f2"></span><span class="caret"></span></div>
+    <div class="kb">
+      <div class="bar si"><img src="data:image/png;base64,__LOGO__" alt=""><div class="sug" id="s0"></div><div class="sug" id="s1"></div><div class="sug" id="s2"></div></div>
+      <div id="keys"></div>
+    </div>
+  </div></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <div class="eyebrow">Features</div>
+  <h2 class="si">Type කරන්න ඕන හැම දෙයක්ම</h2>
+  <p class="sec-lead si">වේගය මුලින්ම. ඊට පස්සේ අනිත් හැම දෙයක්ම.</p>
+  <div class="grid si">
+    <div class="card"><div class="ic">අ</div><h3>Singlish → සිංහල</h3><p>“mama gedara yanawa” type කළාම “මම ගෙදර යනවා”. Space එකට පස්සේ එක backspace එකක් ගැහුවොත් ඔබ ලියපු දේ ආපහු.</p></div>
+    <div class="card"><div class="ic">⌨</div><h3>විජේසේකර layout</h3><p>සිංහල typists ලට SLS 1134 විජේසේකර layout එක — කොම්බුව මුලින් ගහන විදියටම.</p></div>
+    <div class="card"><div class="ic">✨</div><h3>බුද්ධිමත් suggestions</h3><p>සිංහල වචන 80,000ක් සහ English වචන 40,000ක්. ඔබ ලියන වචන ඉගෙන ගන්නවා — ඒ දත්ත phone එකේ විතරයි.</p></div>
+    <div class="card"><div class="ic">🌐</div><h3>Chat translate</h3><p>Copy කරපු message එක සිංහලෙන් කියවන්න. ඔබේ reply එක හීබෲ, අරාබි, කොරියන්, ජපන් ඇතුළු භාෂා 30කට වඩා වලට හරවන්න.</p></div>
+    <div class="card"><div class="ic">🎤</div><h3>Voice message translate</h3><p>WhatsApp voice message එකක් copy කරලා keyboard එකේම Paste කරන්න — කියපු දේ ලියලා, සිංහලට හරවලා පෙන්නනවා.</p></div>
+    <div class="card"><div class="ic">🎨</div><h3>Themes, emoji, clipboard</h3><p>Themes 6ක්, emoji, clipboard history, space bar එකෙන් cursor එක මාරු කිරීම, ලාංකීය උත්සව animations.</p></div>
+  </div>
+  <div class="demo si">
+    <div class="ex"><div class="r">mama gedara yanawa</div><div class="s"><span class="arrow">→</span>මම ගෙදර යනවා</div></div>
+    <div class="ex"><div class="r">oyaa kohomada</div><div class="s"><span class="arrow">→</span>ඔයා කොහොමද</div></div>
+  </div>
+</div></section>
+
+<section id="translate"><div class="wrap tr">
+  <div>
+    <div class="eyebrow">Translate &amp; Reply</div>
+    <h2 class="si">විදේශයේ වැඩ කරනවද? භාෂාව තවදුරටත් බාධාවක් නෙවෙයි.</h2>
+    <p class="sec-lead si">Boss ගේ message එක copy කරන්න — සිංහලෙන් පේනවා. ඔබ සිංහලෙන් reply කරන්න — ඒ අයගේ භාෂාවෙන් යනවා. App එකෙන් පිට යන්න ඕන නෑ.</p>
+  </div>
+  <div class="tcard si">
+    <div class="from">עברית → සිංහල</div>
+    <div class="msg">תסגרו אותו שלא יגנבו לנו ציוד</div>
+    <div class="msg" style="color:#c4b5fd">ඒක වහන්න, නැත්නම් අපේ බඩු හොරකම් කරයි.</div>
+    <div class="hr"></div>
+    <div class="from">ඔබේ reply → עברית</div>
+    <div class="msg">මම හෙට එනවා</div>
+    <div class="msg" style="color:#67e8f9">אני מגיע מחר</div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <div class="eyebrow">Android</div>
+  <h2 class="si">විනාඩියකින් පටන් ගන්න</h2>
+  <div class="steps si">
+    <div class="step"><h3>Download කරන්න</h3><p>පහළ බොත්තමෙන් APK එක download කරලා open කරන්න. “Install unknown apps” ඇහුවොත් Allow.</p></div>
+    <div class="step"><h3>Keyboard එක ON කරන්න</h3><p>Swift Akuru app එක open කරලා “Keyboard ON කරන්න” ඔබලා Swift Akuru on කරන්න.</p></div>
+    <div class="step"><h3>තෝරලා type කරන්න</h3><p>“Keyboard තෝරන්න” ඔබලා Swift Akuru තෝරන්න. දැන් ඕනෑම app එකක සිංහලෙන් type කරන්න.</p></div>
+  </div>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <div class="priv si">
+    <div>
+      <div class="eyebrow">Privacy</div>
+      <h2>ඔබ type කරන දේ ඔබේ phone එකේම.</h2>
+      <p class="sec-lead">Keyboard එකකට ඔබේ හැම දෙයක්ම පේනවා — ඒ නිසා අපි ඒක බරපතල විදියට සලකනවා.</p>
+      <p style="margin-top:18px"><a href="/privacy" style="color:#c4b5fd;font-weight:700">Privacy policy සම්පූර්ණයෙන් කියවන්න →</a></p>
+    </div>
+    <ul>
+      <li>ඔබ type කරන අකුරු අපිට හෝ වෙන කාටවත් යවන්නේ නෑ.</li>
+      <li>ඉගෙනගත් වචන phone එකේ විතරයි — ඕනෑම වෙලාවක මකන්න පුළුවන්.</li>
+      <li>Passwords, OTP, card numbers clipboard එකේ save වෙන්නේ නෑ.</li>
+      <li>Translate කරන්නේ ඔබ තෝරන text එක විතරයි, ඒකත් save කරන්නේ නෑ.</li>
+      <li>දැන්වීම් නෑ. දත්ත විකුණන්නේ නෑ.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="download" class="dl"><div class="wrap">
+  <h2 class="si">අදම Swift Akuru ගන්න</h2>
+  <p class="sec-lead si" style="margin:0 auto">නොමිලේ. දැන්වීම් නෑ. Android 8 සහ ඊට පස්සේ.</p>
+  <div class="cta">
+    <a class="btn btn-p si" href="/download/android">⬇ Android APK Download <small>නොමිලේ</small></a>
+    <span class="btn btn-g si">▶ Google Play <small>ඉක්මනින්</small></span>
+    <span class="btn btn-g si"> iPhone <small>ඉක්මනින්</small></span>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>© <span id="yr">2026</span> <a href="https://swiftlabslk.com">Swift Labs</a> · Galle, Sri Lanka</span>
+  <span><a href="/privacy">Privacy</a> · <a href="mailto:hello@swiftlabslk.com">hello@swiftlabslk.com</a></span>
+</div></footer>
+
+<script>
+document.getElementById('yr').textContent=new Date().getFullYear();
+const rows=["qwertyuiop","asdfghjkl","zxcvbnm"], hints={q:"ක",w:"ව",e:"එ",r:"ර",t:"ට",y:"ය",u:"උ",i:"ඉ",o:"ඔ",p:"ප",a:"අ",s:"ස",d:"ඩ",f:"ෆ",g:"ග",h:"හ",j:"ජ",k:"ක",l:"ල",z:"ඤ",x:"ං",c:"ච",v:"ව",b:"බ",n:"න",m:"ම"};
+const K={}, box=document.getElementById('keys');
+rows.forEach((r,i)=>{const d=document.createElement('div');d.className='row';
+  if(i==2){d.insertAdjacentHTML('beforeend','<div class="k w">⇧</div>')}
+  for(const c of r){const k=document.createElement('div');k.className='k'+("shehan".includes(c)?' sh':'');k.innerHTML=c+'<i>'+hints[c]+'</i>';K[c]=k;d.appendChild(k)}
+  if(i==2){d.insertAdjacentHTML('beforeend','<div class="k w">⌫</div>')}
+  box.appendChild(d)});
+box.insertAdjacentHTML('beforeend','<div class="row"><div class="k w">123</div><div class="k w">☺</div><div class="k sp si" id="space">සිංහල</div><div class="k w">EN</div><div class="k en">⏎</div></div>');
+K[' ']=document.getElementById('space');
+const words=[["ow","ඔව්",["ඔව්","ඕව්","ඔව"]],["mama","මම",["මම","මාම","මමත්"]],["heta","හෙට",["හෙට","හේට","හෙටත්"]],["enawa","එනවා",["එනවා","එනව","එන්නම්"]]];
+const typed=document.getElementById('typed'),comp=document.getElementById('comp'),sent=document.getElementById('sent'),S=[0,1,2].map(i=>document.getElementById('s'+i));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const partial={o:"ඔ",ow:"ඔව්",m:"ම්",ma:"ම",mam:"මම්",mama:"මම",h:"හ්",he:"හෙ",het:"හෙට්",heta:"හෙට",e:"එ",en:"එන්",ena:"එන",enaw:"එනව්",enawa:"එනවා"};
+async function press(c){const k=K[c];if(!k)return;k.classList.add('hit');await sleep(110);k.classList.remove('hit')}
+async function run(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){typed.textContent="ඔව් මම හෙට එනවා";return}
+  while(true){
+    typed.textContent="";comp.textContent="";sent.style.display="none";S.forEach(s=>{s.textContent="";s.classList.remove('on')});
+    await sleep(900);
+    for(const [r,si,sg] of words){
+      let cur="";
+      for(const c of r){await press(c);cur+=c;comp.textContent=partial[cur]||cur;
+        S.forEach((s,i)=>{s.textContent=i==0?(partial[cur]||cur):(cur.length>2?sg[i]:"");s.classList.toggle('on',i==0)});
+        await sleep(150+Math.random()*90)}
+      await sleep(250);await press(' ');typed.textContent+=si+" ";comp.textContent="";S.forEach(s=>{s.textContent="";s.classList.remove('on')});
+      await sleep(260)}
+    await sleep(500);sent.textContent=typed.textContent.trim();sent.style.display="block";typed.textContent="";
+    await sleep(3200)}
+}
+run();
+</script>
+</body>
+</html>

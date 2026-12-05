@@ -18,12 +18,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 import { isAppRoute, appRoute } from "./app.js";
+import { LANDING_HTML, LOGO_B64 } from "./landing.html.js";
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
     try {
+      // akuru.swiftlabslk.com: the Swift Akuru website
+      if (url.hostname.startsWith("akuru.")) {
+        if (url.pathname === "/" || url.pathname === "/index.html") return new Response(LANDING_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin" } });
+        if (url.pathname === "/logo.png") return new Response(Uint8Array.from(atob(LOGO_B64), c => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+        if (url.pathname === "/download/android") return Response.redirect("https://raw.githubusercontent.com/Shehandiluka/swift-releases/main/android/swiftakuru/SwiftAkuru.apk", 302);
+      }
       if (url.pathname === "/" || url.pathname === "/v1/health") return json({ ok: true, service: "swiftakuru-chat", version: 1 });
       if (isAppRoute(url.pathname)) return await appRoute(request, env, url);
       const res = await route(request, env, url);
