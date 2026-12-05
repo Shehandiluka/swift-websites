@@ -91,7 +91,10 @@ struct World {
 
         // piece ↔ piece collisions
         for i in 0..<n where pieces[i].onBoard {
+            let iStill = pieces[i].vel.x == 0 && pieces[i].vel.y == 0
             for j in (i + 1)..<n where pieces[j].onBoard {
+                // two resting pieces can't start a collision
+                if iStill && pieces[j].vel.x == 0 && pieces[j].vel.y == 0 { continue }
                 let d = pieces[j].pos - pieces[i].pos
                 let minD = pieces[i].radius + pieces[j].radius
                 let distSq = d.lengthSq
