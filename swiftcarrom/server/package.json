@@ -1,3 +1,0 @@
-{ "name": "swiftcarrom-server", "private": true, "type": "module",
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node test/rooms.test.mjs" },
-  "devDependencies": { "wrangler": "^4" } }
