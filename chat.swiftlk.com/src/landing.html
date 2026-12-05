@@ -47,7 +47,7 @@ h1 .grad{background:linear-gradient(90deg,#c4b5fd,#67e8f9);-webkit-background-cl
 .bub{max-width:78%;padding:9px 13px;border-radius:16px;font-size:14px}
 .in{background:#1f2c33;align-self:flex-start;border-top-left-radius:4px}
 .out{background:#005c4b;align-self:flex-end;border-top-right-radius:4px}
-.input{margin:0 10px 8px;background:#1f2c33;border-radius:22px;padding:10px 14px;min-height:42px;font-size:15px;display:flex;align-items:center}
+.input{white-space:pre;margin:0 10px 8px;background:#1f2c33;border-radius:22px;padding:10px 14px;min-height:42px;font-size:15px;display:flex;align-items:center}
 .caret{display:inline-block;width:2px;height:18px;background:#22d3ee;margin-left:2px;animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
 .kb{background:linear-gradient(#1c1b22,#121118);padding:6px 4px 10px}
@@ -111,7 +111,7 @@ footer a:hover{color:#fff}
 
 <header class="hero"><div class="wrap">
   <div>
-    <span class="pill si">🇱🇰 ලංකාවේ හැදුවා · <b>Swift Labs</b></span>
+    <span class="pill si">ශ්‍රී ලංකාවේ හැදුවා · <b>Swift Labs</b></span>
     <h1 class="si">සිංහල,<br><span class="grad">ඔබ කතා කරන විදියටම.</span></h1>
     <p class="lead si">Singlish වලින් type කරන්න — Swift Akuru ඒක ලස්සන සිංහලට හරවනවා. වචන 80,000ක dictionary එක, ඔබෙන්ම ඉගෙන ගන්න suggestions, chat translate සහ voice message translate — එකම keyboard එකක.</p>
     <div class="cta">
@@ -123,7 +123,7 @@ footer a:hover{color:#fff}
   </div>
   <div class="phone" aria-hidden="true"><div class="screen">
     <div class="chat si">
-      <div class="bub in">Oya heta enawada? 😊</div>
+      <div class="bub in">ඔයා හෙට එනවද? 😊</div>
       <div class="bub out" id="sent" style="display:none"></div>
     </div>
     <div class="input si"><span id="typed"></span><span id="comp" style="color:#8fe3f2"></span><span class="caret"></span></div>
@@ -214,7 +214,7 @@ footer a:hover{color:#fff}
 
 <script>
 document.getElementById('yr').textContent=new Date().getFullYear();
-const rows=["qwertyuiop","asdfghjkl","zxcvbnm"], hints={q:"ක",w:"ව",e:"එ",r:"ර",t:"ට",y:"ය",u:"උ",i:"ඉ",o:"ඔ",p:"ප",a:"අ",s:"ස",d:"ඩ",f:"ෆ",g:"ග",h:"හ",j:"ජ",k:"ක",l:"ල",z:"ඤ",x:"ං",c:"ච",v:"ව",b:"බ",n:"න",m:"ම"};
+const rows=["qwertyuiop","asdfghjkl","zxcvbnm"], hints={q:"ක",w:"ව",e:"එ",r:"ර",t:"ට",y:"ය",u:"උ",i:"ඉ",o:"ඔ",p:"ප",a:"අ",s:"ස",d:"ඩ",f:"ෆ",g:"ග",h:"හ",j:"ජ",k:"ක",l:"ල",z:"ඤ",x:"\u00A0ං",c:"ච",v:"ව",b:"බ",n:"න",m:"ම"};
 const K={}, box=document.getElementById('keys');
 rows.forEach((r,i)=>{const d=document.createElement('div');d.className='row';
   if(i==2){d.insertAdjacentHTML('beforeend','<div class="k w">⇧</div>')}
