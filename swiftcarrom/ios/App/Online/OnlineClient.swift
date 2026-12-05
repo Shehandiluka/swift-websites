@@ -32,6 +32,7 @@ final class OnlineClient: ObservableObject {
     private var task: URLSessionWebSocketTask?
     private var lobbyTask: URLSessionWebSocketTask?
     private var name = "Player"
+    private(set) var arena = "galle"
     private var pingTimer: Timer?
     private var wantConnected = false
     private var retries = 0
@@ -44,15 +45,20 @@ final class OnlineClient: ObservableObject {
 
     private func url(_ path: String) -> URL? {
         var c = URLComponents(string: OnlineClient.server + path)
-        c?.queryItems = [URLQueryItem(name: "pid", value: OnlineClient.pid), URLQueryItem(name: "name", value: name)]
+        let me = Profile.shared
+        c?.queryItems = [URLQueryItem(name: "pid", value: OnlineClient.pid), URLQueryItem(name: "name", value: name),
+                         URLQueryItem(name: "avatar", value: me.avatar), URLQueryItem(name: "color", value: String(me.avatarColor)),
+                         URLQueryItem(name: "level", value: String(me.level)), URLQueryItem(name: "skin", value: me.striker),
+                         URLQueryItem(name: "arena", value: arena)]
         return c?.url
     }
 
     // MARK: quick match
 
-    func quickMatch(name: String) {
+    func quickMatch(name: String, arena: String) {
         disconnect()
         self.name = name
+        self.arena = arena
         status = .searching
         guard let u = url("/v1/quick") else { status = .failed("Server URL වැරදියි"); return }
         let t = session.webSocketTask(with: u)

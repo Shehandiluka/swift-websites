@@ -5,7 +5,16 @@ import SwiftUI
 enum GameMode: Equatable {
     case bot(BotLevel)
     case local
-    case online
+    case online(ranked: Bool)
+    var isOnline: Bool { if case .online = self { return true }; return false }
+}
+
+struct PlayerInfo: Equatable {
+    var name: String
+    var avatar: String
+    var color: Int
+    var level: Int
+    var skin: String
 }
 
 /// Drives one match: animation loop, input, rules, bot and network sync.
@@ -21,7 +30,12 @@ final class GameController: ObservableObject {
     @Published var aimPower: Double = 0
     @Published var oppAim: (angle: Double, power: Double)? = nil
     @Published var toast: String?
-    @Published var names = ["ඔබ", "Computer"]
+    @Published var players: [PlayerInfo] = []
+    var names: [String] { players.map(\.name) }
+    @Published var trail: [Vec] = []
+    @Published var coinsWon = 0
+    let arena: Arena
+    private var finished = false
     @Published var mySeat = 0
     @Published var deadline = Date().addingTimeInterval(GameController.turnSeconds)
     @Published var oppOnline = true
@@ -30,6 +44,15 @@ final class GameController: ObservableObject {
     @Published var frame = 0
 
     static let turnSeconds: Double = 30
+
+    /// Coins on the table for this match.
+    var pot: Int {
+        switch mode {
+        case .online(let ranked): return ranked ? arena.prize : 0
+        case .bot(let l): return [100, 250, 500][BotLevel.allCases.firstIndex(of: l) ?? 0]
+        case .local: return 0
+        }
+    }
 
     let online: OnlineClient?
     private var link: CADisplayLink?
@@ -44,17 +67,23 @@ final class GameController: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private var ticks = 0
 
-    init(mode: GameMode, playerName: String, online: OnlineClient? = nil) {
+    init(mode: GameMode, arena: Arena, online: OnlineClient? = nil) {
         self.mode = mode
+        self.arena = arena
         self.online = online
+        let p = Profile.shared
+        let me = PlayerInfo(name: p.displayName, avatar: p.avatar, color: p.avatarColor, level: p.level, skin: p.striker)
         switch mode {
         case .bot(let level):
             bot = Bot(level: level)
-            names = [playerName, "Computer (\(level.title))"]
+            let skins = ["bolt", "compass", "atom", "sunburst", "crown"]
+            players = [me, PlayerInfo(name: "Bot \(level.title)", avatar: "🤖", color: 6, level: [3, 9, 18][BotLevel.allCases.firstIndex(of: level) ?? 0], skin: skins.randomElement()!)]
         case .local:
-            names = ["Player 1", "Player 2"]
+            var p2 = me; p2.name = "Player 2"; p2.avatar = "🦊"; p2.color = (me.color + 3) % Profile.avatarColors.count; p2.skin = "star"
+            var p1 = me; p1.name = "Player 1"
+            players = [p1, p2]
         case .online:
-            names = [playerName, "…"]
+            players = [me, PlayerInfo(name: "…", avatar: "❔", color: 6, level: 1, skin: "classic")]
             phase = .waitingStart
         }
         online?.onMessage = { [weak self] m in self?.receive(m) }
@@ -120,27 +149,27 @@ final class GameController: ObservableObject {
         guard canControl, let a = aimAngle, aimPower > 0.06, strikerFree else { aimAngle = nil; return }
         let shot = Shot(x: strikerX, angle: a, power: aimPower)
         aimAngle = nil
-        if mode == .online {
+        if mode.isOnline {
             online?.send(["t": "shot", "x": shot.x, "angle": shot.angle, "power": shot.power, "turnNo": game.turnNo])
         }
         begin(shot, local: true)
     }
 
     private func sendAim(force: Bool = false) {
-        guard mode == .online, force || Date().timeIntervalSince(lastAimSent) > 0.1 else { return }
+        guard mode.isOnline, force || Date().timeIntervalSince(lastAimSent) > 0.1 else { return }
         lastAimSent = Date()
         online?.send(["t": "aim", "x": strikerX, "angle": aimAngle ?? 0, "power": aimAngle == nil ? -1 : aimPower])
     }
 
     func sendEmoji(_ e: String) {
         emoji = (viewSeat == mySeat ? mySeat : game.turn, e, UUID())
-        if mode == .online { online?.send(["t": "emoji", "e": e]) }
+        if mode.isOnline { online?.send(["t": "emoji", "e": e]) }
     }
 
     func resign() {
         let seat = mode == .local ? game.turn : mySeat
         var g = game; g.resign(seat: seat); game = g
-        if mode == .online { online?.send(["t": "resign"]) }
+        if mode.isOnline { online?.send(["t": "resign"]) }
         gameOver()
     }
 
@@ -156,6 +185,9 @@ final class GameController: ObservableObject {
 
     private func newGame() {
         game = CarromGame()
+        finished = false
+        coinsWon = 0
+        trail = []
         rematchRequested = false
         phase = .aiming
         afterTurn(result: nil)
@@ -186,6 +218,9 @@ final class GameController: ObservableObject {
             g.stepPhysics(steps, events: &ev)
             game = g
             if !ev.isEmpty { shotEvents += ev; SoundFX.shared.handle(ev) }
+            let sp = g.world.pieces[g.world.strikerIndex]
+            if sp.onBoard && sp.vel.lengthSq > 4000 { trail.append(sp.pos); if trail.count > 9 { trail.removeFirst() } }
+            else if !trail.isEmpty { trail.removeFirst() }
             if !g.moving { finishShot() }
         } else {
             accumulator = 0
@@ -197,7 +232,7 @@ final class GameController: ObservableObject {
     }
 
     private func finishShot() {
-        if mode == .online && !shooterIsLocal {
+        if mode.isOnline && !shooterIsLocal {
             // the shooter's phone decides; wait for its snapshot
             if let s = pendingState { pendingState = nil; applyState(s) } else { phase = .syncing }
             return
@@ -206,7 +241,7 @@ final class GameController: ObservableObject {
         let r = g.resolve(events: shotEvents)
         game = g
         if !r.messages.isEmpty { showToast(r.messages.joined(separator: "\n")) }
-        if mode == .online { sendState(messages: r.messages) }
+        if mode.isOnline { sendState(messages: r.messages) }
         afterTurn(result: r)
     }
 
@@ -225,7 +260,11 @@ final class GameController: ObservableObject {
 
     private func gameOver() {
         phase = .over
-        if let w = game.winner, w == mySeat || mode == .local { SoundFX.shared.win() }
+        trail = []
+        guard !finished, let w = game.winner else { return }
+        finished = true
+        if w == mySeat || mode == .local { SoundFX.shared.win() }
+        if mode != .local { coinsWon = Profile.shared.finish(won: w == mySeat, prize: pot) }
     }
 
     private func checkTimer() {
@@ -235,9 +274,9 @@ final class GameController: ObservableObject {
         if late > 0 && isMyTurn {
             var g = game; g.passTurn(); game = g
             showToast("කාලය ඉවරයි – turn එක මාරු වුණා")
-            if mode == .online { sendState(messages: ["කාලය ඉවරයි"], type: "pass") }
+            if mode.isOnline { sendState(messages: ["කාලය ඉවරයි"], type: "pass") }
             afterTurn(result: nil)
-        } else if late > 10 && mode == .online && !oppOnline {
+        } else if late > 10 && mode.isOnline && !oppOnline {
             // opponent is gone: take the turn over so the game can continue when they return
             var g = game; g.passTurn(); game = g
             sendState(messages: ["Opponent offline – turn මාරු වුණා"], type: "pass")
@@ -308,9 +347,12 @@ final class GameController: ObservableObject {
         switch (m["t"] as? String) ?? "" {
         case "start":
             mySeat = m["seat"] as? Int ?? 0
-            let opp = m["oppName"] as? String ?? "Player"
-            let me = UserDefaults.standard.string(forKey: "name") ?? "ඔබ"
-            names = mySeat == 0 ? [me, opp] : [opp, me]
+            let o = m["opp"] as? [String: Any] ?? [:]
+            let opp = PlayerInfo(name: o["name"] as? String ?? m["oppName"] as? String ?? "Player", avatar: o["avatar"] as? String ?? "😎",
+                                 color: o["color"] as? Int ?? 0, level: o["level"] as? Int ?? 1, skin: o["skin"] as? String ?? "classic")
+            let p = Profile.shared
+            let me = PlayerInfo(name: p.displayName, avatar: p.avatar, color: p.avatarColor, level: p.level, skin: p.striker)
+            players = mySeat == 0 ? [me, opp] : [opp, me]
             oppOnline = true
             rematchRequested = false
             let resumed = m["resumed"] as? Bool ?? false
@@ -320,6 +362,8 @@ final class GameController: ObservableObject {
                     afterTurn(result: nil)
                 } else if phase == .waitingStart { afterTurn(result: nil) }
             } else {
+                // entry fee for ranked tables
+                if case .online(true) = mode { Profile.shared.coins = max(0, Profile.shared.coins - arena.entry) }
                 newGame()
             }
         case "shot":
@@ -345,6 +389,26 @@ final class GameController: ObservableObject {
         case "rematch_req": showToast("Opponent නැවත සෙල්ලම් කරන්න කැමතියි")
         default: break
         }
+    }
+
+    // MARK: demo (CI screenshots)
+
+    var isDemo = false
+
+    func demo(aim: Bool) {
+        isDemo = true
+        var g = CarromGame()
+        var b = Bot(level: .hard)
+        for _ in 0..<4 { _ = g.playInstant(b.chooseShot(for: g)) }
+        if g.turn != 0 { g.passTurn() }
+        game = g
+        phase = .aiming
+        afterTurnDemo(aim: aim)
+    }
+    private func afterTurnDemo(aim: Bool) {
+        resetStriker()
+        deadline = Date().addingTimeInterval(GameController.turnSeconds * 0.7)
+        if aim { aimAngle = -1.35; aimPower = 0.62 }
     }
 
     // MARK: helpers

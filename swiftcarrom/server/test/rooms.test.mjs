@@ -37,10 +37,11 @@ console.log("room");
 const room = ma.room;
 const a = connect(`/v1/room/${room}?pid=${pidA}&name=Amal`); await a.open;
 ok((await a.next("waiting")).seat === 0, "A waits as seat 0");
-const b = connect(`/v1/room/${room}?pid=${pidB}&name=Bimal`); await b.open;
+const b = connect(`/v1/room/${room}?pid=${pidB}&name=Bimal&avatar=${encodeURIComponent("🐯")}&level=4&skin=bolt`); await b.open;
 const sa = await a.next("start"), sb = await b.next("start");
 ok(sa.seat === 0 && sb.seat === 1, "seats 0/1");
 ok(sa.oppName === "Bimal" && sb.oppName === "Amal", "names exchanged");
+ok(sa.opp?.avatar === "🐯" && sa.opp?.level === 4 && sa.opp?.skin === "bolt", "opponent avatar/level/skin");
 
 a.send({ t: "shot", x: 0.5, angle: -1.57, power: 0.8, turn: 1 });
 const shot = await b.next("shot");
@@ -67,6 +68,17 @@ await b2.next("rematch_req");
 b2.send({ t: "rematch" });
 const ra = await a.next("start"), rb = await b2.next("start");
 ok(ra.game === 2 && rb.game === 2 && !ra.resumed, "game 2 started");
+
+console.log("arenas + leaderboard");
+const x1 = connect(`/v1/quick?pid=xxxxxxxx-1&name=X&arena=kandy`); await x1.open; await x1.next("searching");
+const x2 = connect(`/v1/quick?pid=xxxxxxxx-2&name=Y&arena=galle`); await x2.open;
+ok((await x2.next("searching")).t === "searching", "different arenas don't match");
+x1.ws.close(); x2.ws.close();
+const HTTP = BASE.replace(/^ws/, "http");
+await fetch(HTTP + "/v1/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pid: pidA, name: "Amal", avatar: "🦁", color: 2, level: 5, coins: 9000, wins: 7 }) });
+await fetch(HTTP + "/v1/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pid: pidB, name: "Bimal", avatar: "🐯", color: 1, level: 3, coins: 1200, wins: 2 }) });
+const lb = await (await fetch(HTTP + "/v1/leaderboard?pid=" + pidB)).json();
+ok(lb.rows[0].name === "Amal" && lb.rows[0].coins === 9000 && lb.rank === 2, "leaderboard sorted, rank works");
 
 a.ws.close(); b2.ws.close(); c.ws.close();
 console.log(fails ? `${fails} FAILED` : "all passed");

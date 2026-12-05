@@ -18,6 +18,20 @@ const json = (obj, status = 200) =>
 function cleanName(s) {
   return (s || "Player").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 20) || "Player";
 }
+function cleanArena(s) {
+  return /^[a-z0-9]{2,20}$/.test(s || "") ? s : "galle";
+}
+function playerInfo(url) {
+  const q = url.searchParams;
+  const int = (k, lo, hi, d) => { const n = parseInt(q.get(k), 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+  return {
+    name: cleanName(q.get("name")),
+    avatar: (q.get("avatar") || "😎").slice(0, 8),
+    color: int("color", 0, 99, 0),
+    level: int("level", 1, 999, 1),
+    skin: /^[a-z0-9]{2,20}$/.test(q.get("skin") || "") ? q.get("skin") : "classic",
+  };
+}
 function cleanPid(s) {
   return /^[A-Za-z0-9-]{8,64}$/.test(s || "") ? s : null;
 }
@@ -55,6 +69,15 @@ export default {
       return stub.fetch(new Request(fwd, req));
     }
     if (p === "/v1/code") return json({ code: newCode() });
+    if (p === "/v1/profile" && req.method === "POST") {
+      const stub = env.LEADERBOARD.get(env.LEADERBOARD.idFromName("global"));
+      return stub.fetch(req);
+    }
+    if (p === "/v1/leaderboard") {
+      const stub = env.LEADERBOARD.get(env.LEADERBOARD.idFromName("global"));
+      return stub.fetch(req);
+    }
+    if (req.method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST" } });
     return json({ error: "not_found" }, 404);
   },
 };
@@ -69,21 +92,22 @@ export class Lobby {
   async fetch(req) {
     const url = new URL(req.url);
     const pid = cleanPid(url.searchParams.get("pid"));
+    const tag = "waiting:" + cleanArena(url.searchParams.get("arena"));
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
-    // a still-open waiting player that isn't this same device
-    const waiting = this.state.getWebSockets("waiting").filter((ws) => {
+    // a still-open waiting player in the same arena that isn't this same device
+    const waiting = this.state.getWebSockets(tag).filter((ws) => {
       const a = ws.deserializeAttachment() || {};
       return a.pid !== pid && ws.readyState === 1;
     });
     // the same device reconnecting replaces its old waiting socket
-    for (const ws of this.state.getWebSockets("waiting")) {
+    for (const ws of this.state.getWebSockets()) {
       const a = ws.deserializeAttachment() || {};
       if (a.pid === pid) { try { ws.close(1000, "replaced"); } catch (_) {} }
     }
 
-    this.state.acceptWebSocket(server, ["waiting"]);
+    this.state.acceptWebSocket(server, [tag]);
     server.serializeAttachment({ pid, at: Date.now() });
 
     if (waiting.length) {
@@ -133,7 +157,7 @@ export class Room {
   async fetch(req) {
     const url = new URL(req.url);
     const pid = cleanPid(url.searchParams.get("pid"));
-    const name = cleanName(url.searchParams.get("name"));
+    const info = playerInfo(url);
     const meta = await this.meta();
     meta.code = url.searchParams.get("code") || meta.code;
 
@@ -148,10 +172,10 @@ export class Room {
         server.close(4001, "room_full");
         return new Response(null, { status: 101, webSocket: client });
       }
-      meta.seats.push({ pid, name });
+      meta.seats.push({ pid, ...info });
       seat = meta.seats.length - 1;
     } else {
-      meta.seats[seat].name = name;
+      meta.seats[seat] = { pid, ...info };
     }
     // drop older sockets of the same device (reconnect)
     for (const ws of this.socketsFor(pid)) { try { ws.close(1000, "replaced"); } catch (_) {} }
@@ -186,7 +210,7 @@ export class Room {
 
   sendStart(ws, meta, seat, resumed) {
     const opp = meta.seats[1 - seat] || { name: "Player" };
-    send(ws, { t: "start", seat, game: meta.game, oppName: opp.name, snapshot: resumed ? meta.snapshot : null, resumed });
+    send(ws, { t: "start", seat, game: meta.game, oppName: opp.name, opp, snapshot: resumed ? meta.snapshot : null, resumed });
   }
 
   async webSocketMessage(ws, raw) {
@@ -241,5 +265,43 @@ export class Room {
       return;
     }
     await this.state.storage.deleteAll();
+  }
+}
+
+// ───────────────────────── Leaderboard (SQLite in a Durable Object) ─────────────────────────
+export class Leaderboard {
+  constructor(state, env) {
+    this.state = state;
+    this.sql = state.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS players (
+      pid TEXT PRIMARY KEY, name TEXT, avatar TEXT, color INTEGER, level INTEGER, coins INTEGER, wins INTEGER, updated INTEGER)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS players_coins ON players(coins DESC)`);
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (req.method === "POST") {
+      let b;
+      try { b = await req.json(); } catch (_) { return json({ error: "bad_json" }, 400); }
+      const pid = cleanPid(b.pid);
+      if (!pid) return json({ error: "bad_pid" }, 400);
+      const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
+      this.sql.exec(
+        `INSERT INTO players (pid,name,avatar,color,level,coins,wins,updated) VALUES (?,?,?,?,?,?,?,?)
+         ON CONFLICT(pid) DO UPDATE SET name=excluded.name, avatar=excluded.avatar, color=excluded.color,
+           level=excluded.level, coins=excluded.coins, wins=excluded.wins, updated=excluded.updated`,
+        pid, cleanName(b.name), String(b.avatar || "😎").slice(0, 8), n(b.color, 0, 99), n(b.level, 1, 999),
+        n(b.coins, 0, 1e12), n(b.wins, 0, 1e9), Date.now()
+      );
+      return json({ ok: true });
+    }
+    const rows = this.sql.exec(`SELECT pid,name,avatar,color,level,coins,wins FROM players ORDER BY coins DESC, wins DESC LIMIT 50`).toArray();
+    const me = cleanPid(url.searchParams.get("pid"));
+    let rank = null;
+    if (me) {
+      const r = this.sql.exec(`SELECT coins FROM players WHERE pid=?`, me).toArray()[0];
+      if (r) rank = this.sql.exec(`SELECT COUNT(*) AS c FROM players WHERE coins > ?`, r.coins).toArray()[0].c + 1;
+    }
+    return json({ rows, rank });
   }
 }

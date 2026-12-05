@@ -10,7 +10,7 @@ struct BoardView: View {
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
-            let frameW = side * 0.065
+            let frameW = side * 0.03
             let scale = (side - frameW * 2) / Board.size
             let origin = CGPoint(x: (geo.size.width - side) / 2 + frameW, y: (geo.size.height - side) / 2 + frameW)
             let flip = c.viewSeat == 1
@@ -20,8 +20,8 @@ struct BoardView: View {
                 _ = c.frame
                 drawFrame(ctx, rect: CGRect(x: origin.x - frameW, y: origin.y - frameW, width: side, height: side), frameW: frameW)
                 drawSurface(ctx, tf)
-                drawAim(ctx, tf)
                 drawPieces(ctx, tf)
+                drawAim(ctx, tf)
             }
             .contentShape(Rectangle())
             .gesture(
@@ -66,134 +66,174 @@ struct BoardView: View {
 
     // MARK: drawing
 
+    private var arena: Arena { c.arena }
+
     private func drawFrame(_ ctx: GraphicsContext, rect: CGRect, frameW: CGFloat) {
-        let outer = Path(roundedRect: rect, cornerRadius: frameW * 0.7)
-        ctx.fill(outer, with: .linearGradient(Gradient(colors: [Color(hex: 0x5A2E12), Color(hex: 0x3B1D0B), Color(hex: 0x5C3014)]),
-                                              startPoint: rect.origin, endPoint: CGPoint(x: rect.maxX, y: rect.maxY)))
-        // grain on the frame
-        var grain = Path()
-        for i in stride(from: 0.0, to: 1.0, by: 0.045) {
-            let y = rect.minY + rect.height * i
-            grain.move(to: CGPoint(x: rect.minX, y: y))
-            grain.addCurve(to: CGPoint(x: rect.maxX, y: y + 4), control1: CGPoint(x: rect.midX * 0.7, y: y - 5), control2: CGPoint(x: rect.midX * 1.3, y: y + 8))
+        // drop shadow under the whole table
+        ctx.fill(Path(roundedRect: rect.offsetBy(dx: 0, dy: frameW * 1.4).insetBy(dx: frameW * 0.4, dy: 0), cornerRadius: frameW * 2),
+                 with: .color(.black.opacity(0.45)))
+        let outer = Path(roundedRect: rect, cornerRadius: frameW * 1.6)
+        let rail = Color(hex: arena.rail)
+        ctx.fill(outer, with: .linearGradient(Gradient(colors: [rail.opacity(0.95), rail, Color.black.opacity(0.9)]),
+                                              startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
+        ctx.stroke(outer, with: .color(.white.opacity(0.12)), lineWidth: 1)
+        // gold L-shaped corner caps
+        let arm = rect.width * 0.115
+        let t = frameW * 1.25
+        for (sx, sy) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] as [(CGFloat, CGFloat)] {
+            let x0 = sx == 0 ? rect.minX : rect.maxX
+            let y0 = sy == 0 ? rect.minY : rect.maxY
+            let dx: CGFloat = sx == 0 ? 1 : -1, dy: CGFloat = sy == 0 ? 1 : -1
+            var cap = Path()
+            cap.move(to: CGPoint(x: x0 + dx * arm, y: y0))
+            cap.addLine(to: CGPoint(x: x0 + dx * frameW * 1.6, y: y0))
+            cap.addQuadCurve(to: CGPoint(x: x0, y: y0 + dy * frameW * 1.6), control: CGPoint(x: x0, y: y0))
+            cap.addLine(to: CGPoint(x: x0, y: y0 + dy * arm))
+            cap.addLine(to: CGPoint(x: x0 + dx * t, y: y0 + dy * arm))
+            cap.addLine(to: CGPoint(x: x0 + dx * t, y: y0 + dy * t))
+            cap.addLine(to: CGPoint(x: x0 + dx * arm, y: y0 + dy * t))
+            cap.closeSubpath()
+            ctx.fill(cap, with: .linearGradient(Gradient(colors: [Gold.light, Gold.mid, Gold.dark]),
+                                                startPoint: CGPoint(x: x0, y: y0), endPoint: CGPoint(x: x0 + dx * arm, y: y0 + dy * arm)))
+            ctx.stroke(cap, with: .color(Color(hex: 0x8A5200).opacity(0.6)), lineWidth: 1)
         }
-        ctx.stroke(grain, with: .color(.black.opacity(0.12)), lineWidth: 1)
-        let inner = rect.insetBy(dx: frameW, dy: frameW)
-        ctx.stroke(Path(roundedRect: inner.insetBy(dx: -frameW * 0.18, dy: -frameW * 0.18), cornerRadius: 4),
-                   with: .color(Color(hex: 0xC8924F).opacity(0.55)), lineWidth: frameW * 0.12)
     }
 
     private func drawSurface(_ ctx: GraphicsContext, _ tf: Transform) {
         let s = tf.scale
         let r = CGRect(origin: tf.origin, size: CGSize(width: Board.size * s, height: Board.size * s))
-        ctx.fill(Path(r), with: .linearGradient(Gradient(colors: [Color(hex: 0xF4DDB0), Color(hex: 0xE9C68E), Color(hex: 0xF1D6A2)]),
-                                                startPoint: r.origin, endPoint: CGPoint(x: r.maxX, y: r.maxY)))
-        // soft wood grain
-        var grain = Path()
-        for i in 0..<26 {
-            let y = r.minY + r.height * CGFloat(i) / 26
-            grain.move(to: CGPoint(x: r.minX, y: y))
-            grain.addCurve(to: CGPoint(x: r.maxX, y: y + 3), control1: CGPoint(x: r.minX + r.width * 0.3, y: y + CGFloat((i % 3) - 1) * 6),
-                           control2: CGPoint(x: r.minX + r.width * 0.7, y: y - CGFloat((i % 4) - 1) * 5))
+        let wood = arena.wood.map { Color(hex: $0) }
+        ctx.fill(Path(r), with: .linearGradient(Gradient(colors: wood), startPoint: r.origin, endPoint: CGPoint(x: r.maxX, y: r.maxY)))
+        // wood grain: long soft streaks, deterministic
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        func rnd() -> CGFloat { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return CGFloat(seed >> 33) / CGFloat(1 << 31) }
+        for _ in 0..<70 {
+            let y = r.minY + rnd() * r.height
+            var g = Path()
+            g.move(to: CGPoint(x: r.minX, y: y))
+            g.addCurve(to: CGPoint(x: r.maxX, y: y + (rnd() - 0.5) * 30),
+                       control1: CGPoint(x: r.minX + r.width * 0.33, y: y + (rnd() - 0.5) * 40),
+                       control2: CGPoint(x: r.minX + r.width * 0.66, y: y + (rnd() - 0.5) * 40))
+            ctx.stroke(g, with: .color(Color(hex: 0x8A5A2B).opacity(0.04 + rnd() * 0.08)), lineWidth: 0.6 + rnd() * 1.6)
         }
-        ctx.stroke(grain, with: .color(Color(hex: 0xB9884E).opacity(0.18)), lineWidth: 1)
+        // soft vignette
+        ctx.fill(Path(r), with: .radialGradient(Gradient(colors: [.clear, .black.opacity(0.16)]),
+                                                center: CGPoint(x: r.midX, y: r.midY), startRadius: r.width * 0.3, endRadius: r.width * 0.75))
 
-        let ink = Color(hex: 0x3A2414).opacity(0.85)
-        let red = Color(hex: 0xB3261E)
-        let lw = max(1, 1.6 * s)
+        let ink = Color(hex: arena.line)
+        let accent = Color(hex: arena.accent)
+        let lw = max(1, 2.2 * s)
 
-        // baselines (4 sides): two lines 31.8 mm apart, red-filled circles at the ends
+        // lanes on all four sides: capsule outline, centre thread with dots, accent end circles
         for side in 0..<4 {
             let len = 470.0, inset = 101.5, gap = 31.8
             let a = (Board.size - len) / 2
             func pt(_ along: Double, _ depth: Double) -> Vec {
                 switch side {
                 case 0: return Vec(a + along, Board.size - depth)
-                case 1: return Vec(a + along, depth)
+                case 1: return Vec(Board.size - a - along, depth)
                 case 2: return Vec(depth, a + along)
-                default: return Vec(Board.size - depth, a + along)
+                default: return Vec(Board.size - depth, Board.size - a - along)
                 }
             }
-            var p = Path()
-            p.move(to: tf.screen(pt(gap / 2, inset))); p.addLine(to: tf.screen(pt(len - gap / 2, inset)))
-            p.move(to: tf.screen(pt(gap / 2, inset + gap))); p.addLine(to: tf.screen(pt(len - gap / 2, inset + gap)))
-            ctx.stroke(p, with: .color(ink), lineWidth: lw)
+            let p0 = tf.screen(pt(0, inset)), p1 = tf.screen(pt(len, inset + gap))
+            let lane = CGRect(x: min(p0.x, p1.x), y: min(p0.y, p1.y), width: abs(p1.x - p0.x), height: abs(p1.y - p0.y))
+            let cap = Path(roundedRect: lane, cornerRadius: min(lane.width, lane.height) / 2)
+            ctx.fill(cap, with: .color(ink.opacity(0.08)))
+            ctx.stroke(cap, with: .color(ink), lineWidth: lw)
+            var thread = Path()
+            thread.move(to: tf.screen(pt(gap * 2.4, inset + gap / 2))); thread.addLine(to: tf.screen(pt(len - gap * 2.4, inset + gap / 2)))
+            ctx.stroke(thread, with: .color(ink.opacity(0.6)), lineWidth: lw * 0.5)
+            for along in [gap * 2.4, len - gap * 2.4] {
+                ctx.fill(Path(ellipseIn: tf.rect(center: pt(along, inset + gap / 2), radius: 4)), with: .color(ink))
+            }
             for along in [gap / 2, len - gap / 2] {
-                let cp = tf.screen(pt(along, inset + gap / 2))
-                let cr = gap / 2 * s
-                let circle = Path(ellipseIn: CGRect(x: cp.x - cr, y: cp.y - cr, width: cr * 2, height: cr * 2))
-                ctx.fill(circle, with: .color(red))
-                ctx.stroke(circle, with: .color(ink), lineWidth: lw)
+                let cr = tf.rect(center: pt(along, inset + gap / 2), radius: gap / 2 + 2)
+                ctx.fill(Path(ellipseIn: cr), with: .radialGradient(Gradient(colors: [accent.opacity(0.85), accent]), center: CGPoint(x: cr.midX, y: cr.midY), startRadius: 0, endRadius: cr.width / 2))
+                ctx.stroke(Path(ellipseIn: cr.insetBy(dx: -lw, dy: -lw)), with: .color(Color.white.opacity(0.55)), lineWidth: lw * 1.2)
+                ctx.stroke(Path(ellipseIn: cr.insetBy(dx: -lw * 2, dy: -lw * 2)), with: .color(ink), lineWidth: lw * 0.8)
             }
         }
 
-        // diagonal arrows from the corners
+        // diagonal guide lines with dots
         for k in 0..<4 {
             let pocket = Board.pockets[k]
             let dir = (Board.center - pocket).normalized
-            let from = pocket + dir * 62, to = pocket + dir * 300
+            let from = pocket + dir * 78, to = pocket + dir * 262
             var p = Path()
             p.move(to: tf.screen(from)); p.addLine(to: tf.screen(to))
-            let side = Vec(-dir.y, dir.x)
-            let head = from
-            p.move(to: tf.screen(head + dir * 24 + side * 12)); p.addLine(to: tf.screen(head)); p.addLine(to: tf.screen(head + dir * 24 - side * 12))
-            ctx.stroke(p, with: .color(ink), lineWidth: lw)
-            let arc = Path(ellipseIn: tf.rect(center: to + dir * 14, radius: 14))
-            ctx.stroke(arc, with: .color(ink), lineWidth: lw)
+            ctx.stroke(p, with: .color(ink.opacity(0.8)), lineWidth: lw * 0.7)
+            ctx.fill(Path(ellipseIn: tf.rect(center: from, radius: 4.5)), with: .color(ink))
+            ctx.fill(Path(ellipseIn: tf.rect(center: to, radius: 5.5)), with: .color(ink))
         }
 
-        // centre design
+        // centre: double ring + mandala petals
         let c = Board.center
-        ctx.stroke(Path(ellipseIn: tf.rect(center: c, radius: Board.centerCircleR)), with: .color(ink), lineWidth: lw)
-        ctx.stroke(Path(ellipseIn: tf.rect(center: c, radius: Board.centerCircleR - 6)), with: .color(ink.opacity(0.5)), lineWidth: lw * 0.6)
-        var star = Path()
-        for i in 0..<16 {
-            let rr = i % 2 == 0 ? Board.centerCircleR - 10 : 30
-            let pt = tf.screen(c + Vec.polar(Double(i) * .pi / 8 - .pi / 2, rr))
-            if i == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+        ctx.stroke(Path(ellipseIn: tf.rect(center: c, radius: Board.centerCircleR + 4)), with: .color(ink), lineWidth: lw)
+        ctx.stroke(Path(ellipseIn: tf.rect(center: c, radius: Board.centerCircleR - 6)), with: .color(ink.opacity(0.45)), lineWidth: lw * 0.6)
+        for i in 0..<12 {
+            let a = Double(i) * .pi / 6
+            var petal = Path(ellipseIn: CGRect(x: -9 * s, y: -(Board.centerCircleR - 14) * s, width: 18 * s, height: 46 * s))
+            petal = petal.applying(CGAffineTransform(rotationAngle: CGFloat(a + (tf.flip ? .pi : 0))))
+                .applying(CGAffineTransform(translationX: tf.screen(c).x, y: tf.screen(c).y))
+            ctx.stroke(petal, with: .color(ink.opacity(0.55)), lineWidth: lw * 0.6)
         }
-        star.closeSubpath()
-        ctx.fill(star, with: .color(red.opacity(0.18)))
-        ctx.stroke(star, with: .color(red.opacity(0.7)), lineWidth: lw * 0.8)
-        let dot = Path(ellipseIn: tf.rect(center: c, radius: Board.coinR + 1))
-        ctx.stroke(dot, with: .color(red), lineWidth: lw)
+        ctx.stroke(Path(ellipseIn: tf.rect(center: c, radius: Board.coinR + 5)), with: .color(ink.opacity(0.8)), lineWidth: lw * 0.7)
 
         // pockets
         for p in Board.pockets {
-            let rect = tf.rect(center: p, radius: Board.pocketR)
-            ctx.fill(Path(ellipseIn: rect.insetBy(dx: -2.5 * s, dy: -2.5 * s)), with: .color(Color(hex: 0x6B4423)))
-            ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [.black, Color(hex: 0x1D120A)]),
-                                                                  center: CGPoint(x: rect.midX, y: rect.midY), startRadius: 0, endRadius: rect.width / 2))
+            let rect = tf.rect(center: p, radius: Board.pocketR + 2)
+            ctx.fill(Path(ellipseIn: rect.insetBy(dx: -2 * s, dy: -2 * s)), with: .color(.black.opacity(0.35)))
+            ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [Color(hex: 0x2A2A2A), .black]),
+                                                                  center: CGPoint(x: rect.midX - rect.width * 0.15, y: rect.midY - rect.width * 0.2), startRadius: 0, endRadius: rect.width * 0.7))
         }
     }
 
     private func drawPieces(_ ctx: GraphicsContext, _ tf: Transform) {
         let s = tf.scale
+        let shooter = c.players.indices.contains(c.game.turn) ? c.players[c.game.turn] : nil
+        // striker trail
+        if c.trail.count > 1 {
+            let col = Color(hex: 0x7FE7FF)
+            for (i, p) in c.trail.enumerated() {
+                let f = Double(i + 1) / Double(c.trail.count)
+                ctx.fill(Path(ellipseIn: tf.rect(center: p, radius: Board.strikerR * (0.45 + 0.5 * f))), with: .color(col.opacity(0.28 * f)))
+            }
+        }
         for p in c.game.world.pieces where p.onBoard {
             let center = tf.screen(p.pos)
             let rr = p.radius * s
             let rect = CGRect(x: center.x - rr, y: center.y - rr, width: rr * 2, height: rr * 2)
-            // shadow
-            ctx.fill(Path(ellipseIn: rect.offsetBy(dx: rr * 0.12, dy: rr * 0.18)), with: .color(.black.opacity(0.28)))
-            let colors: [Color]
-            let ring: Color
-            switch p.kind {
-            case .white: colors = [Color(hex: 0xFFFDF4), Color(hex: 0xE9DFC7)]; ring = Color(hex: 0xC9B994)
-            case .black: colors = [Color(hex: 0x4A4A4A), Color(hex: 0x121212)]; ring = Color(hex: 0x5E5E5E)
-            case .queen: colors = [Color(hex: 0xFF5A4E), Color(hex: 0xA3150C)]; ring = Color(hex: 0xFFB3A8)
-            case .striker: colors = [Color(hex: 0xF7F2FF), Color(hex: 0xC9D6F2)]; ring = Color(hex: 0x2F5BD3)
-            }
-            ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: colors),
-                                                                 center: CGPoint(x: center.x - rr * 0.3, y: center.y - rr * 0.35),
-                                                                 startRadius: 0, endRadius: rr * 1.5))
-            ctx.stroke(Path(ellipseIn: rect.insetBy(dx: rr * 0.22, dy: rr * 0.22)), with: .color(ring.opacity(0.9)), lineWidth: max(1, rr * 0.1))
+            ctx.fill(Path(ellipseIn: rect.offsetBy(dx: rr * 0.1, dy: rr * 0.22)), with: .color(.black.opacity(0.35)))
             if p.kind == .striker {
-                ctx.stroke(Path(ellipseIn: rect.insetBy(dx: rr * 0.45, dy: rr * 0.45)), with: .color(ring), lineWidth: max(1, rr * 0.12))
-                let free = c.phase != .aiming || c.strikerFree
-                ctx.stroke(Path(ellipseIn: rect), with: .color(free ? Color(hex: 0x1E3A8A) : .red), lineWidth: max(1, rr * (free ? 0.07 : 0.18)))
-            } else {
-                ctx.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.25)), lineWidth: 0.6)
+                if c.canControl {
+                    let pulse = 1.25 + 0.08 * sin(Double(c.frame) * 0.3)
+                    let g = rect.insetBy(dx: -rr * (pulse - 1) * 2, dy: -rr * (pulse - 1) * 2)
+                    ctx.fill(Path(ellipseIn: g), with: .radialGradient(Gradient(colors: [Gold.light.opacity(0.9), Gold.mid.opacity(0)]),
+                                                                       center: center, startRadius: rr * 0.8, endRadius: g.width / 2))
+                }
+                SkinPainter.draw(shooter?.skin ?? "classic", in: ctx, rect: rect)
+                if c.phase == .aiming && !c.strikerFree {
+                    ctx.stroke(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)), with: .color(.red), lineWidth: 3)
+                }
+                continue
             }
+            let (top, bottom, groove): (UInt32, UInt32, UInt32) = {
+                switch p.kind {
+                case .white: return (0xFFFBF0, 0xE3D3B4, 0xC9B48D)
+                case .black: return (0x5C5C5C, 0x141414, 0x6E6E6E)
+                default: return (0xFF5B50, 0xB0170E, 0xFF9D93)
+                }
+            }()
+            // edge (thickness)
+            ctx.fill(Path(ellipseIn: rect.offsetBy(dx: 0, dy: rr * 0.1)), with: .color(Color(hex: bottom).opacity(0.95)))
+            ctx.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(colors: [Color(hex: top), Color(hex: bottom)]),
+                                                                 center: CGPoint(x: center.x - rr * 0.35, y: center.y - rr * 0.4), startRadius: 0, endRadius: rr * 1.7))
+            ctx.stroke(Path(ellipseIn: rect.insetBy(dx: rr * 0.28, dy: rr * 0.28)), with: .color(Color(hex: groove)), lineWidth: max(1, rr * 0.09))
+            ctx.stroke(Path(ellipseIn: rect.insetBy(dx: rr * 0.5, dy: rr * 0.5)), with: .color(Color(hex: groove).opacity(0.6)), lineWidth: max(0.6, rr * 0.05))
+            var gloss = Path()
+            gloss.addArc(center: center, radius: rr * 0.78, startAngle: .degrees(195), endAngle: .degrees(275), clockwise: false)
+            ctx.stroke(gloss, with: .color(.white.opacity(p.kind == .black ? 0.35 : 0.7)), style: StrokeStyle(lineWidth: rr * 0.12, lineCap: .round))
         }
     }
 
@@ -201,38 +241,43 @@ struct BoardView: View {
         guard c.phase == .aiming else { return }
         let mine = c.canControl
         let aim: (Double, Double)? = mine ? c.aimAngle.map { ($0, c.aimPower) } : c.oppAim.map { ($0.angle, $0.power) }
-        guard let aimValue = aim else {
-            if mine {
-                // hint ring on the striker
-                let pulse = 1 + 0.12 * sin(Double(c.frame) * 0.35)
-                ctx.stroke(Path(ellipseIn: tf.rect(center: c.game.strikerPos, radius: Board.strikerR * 1.6 * pulse)),
-                           with: .color(.white.opacity(0.7)), lineWidth: 2)
-            }
-            return
-        }
+        guard let aimValue = aim else { return }
         let (angle, power) = aimValue
         let g = c.guide(angle: angle)
         let s = c.game.strikerPos
-        let col = mine ? Color.white : Color.white.opacity(0.55)
-        var line = Path()
-        line.move(to: tf.screen(s)); line.addLine(to: tf.screen(g.end))
-        ctx.stroke(line, with: .color(col), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [7, 6]))
-        ctx.stroke(Path(ellipseIn: tf.rect(center: g.end, radius: Board.strikerR)), with: .color(col.opacity(0.8)), lineWidth: 1.5)
+        let col = Color.white.opacity(mine ? 0.95 : 0.6)
+        // dotted path
+        let len = s.distance(g.end)
+        var t = Board.strikerR + 6
+        while t < len {
+            ctx.fill(Path(ellipseIn: tf.rect(center: s + Vec.polar(angle, t), radius: 3.2)), with: .color(col))
+            t += 15
+        }
+        ctx.stroke(Path(ellipseIn: tf.rect(center: g.end, radius: Board.strikerR)), with: .color(col), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
         if let hp = g.hitPos, let hd = g.hitDir {
             var p = Path()
-            p.move(to: tf.screen(hp)); p.addLine(to: tf.screen(hp + hd * 110))
-            ctx.stroke(p, with: .color(Color(hex: 0xFFD54A)), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            p.move(to: tf.screen(hp)); p.addLine(to: tf.screen(hp + hd * 120))
+            ctx.stroke(p, with: .color(Gold.light), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            let tip = hp + hd * 120, side = Vec(-hd.y, hd.x)
+            var head = Path()
+            head.move(to: tf.screen(tip + hd * 10)); head.addLine(to: tf.screen(tip - hd * 6 + side * 8)); head.addLine(to: tf.screen(tip - hd * 6 - side * 8)); head.closeSubpath()
+            ctx.fill(head, with: .color(Gold.light))
         }
-        // power arc around the striker + pull-back band
-        let pr = Board.strikerR * 1.9
+        // power: ring around the striker + pull band behind it
+        let pr = Board.strikerR * 1.75
+        let pc = power < 0.45 ? Color(hex: 0x7CFF6B) : (power < 0.8 ? Color(hex: 0xFFD23F) : Color(hex: 0xFF4D4D))
+        var bg = Path()
+        bg.addArc(center: tf.screen(s), radius: pr * tf.scale, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
+        ctx.stroke(bg, with: .color(.black.opacity(0.35)), lineWidth: 6)
         var arc = Path()
         arc.addArc(center: tf.screen(s), radius: pr * tf.scale, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * power), clockwise: false)
-        let pc = power < 0.5 ? Color.green : (power < 0.8 ? Color.yellow : Color.red)
-        ctx.stroke(arc, with: .color(pc), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        ctx.stroke(arc, with: .color(pc), style: StrokeStyle(lineWidth: 6, lineCap: .round))
         if mine {
+            let back = s - Vec.polar(angle, Board.strikerR * 0.9 + power * 190)
             var band = Path()
-            band.move(to: tf.screen(s)); band.addLine(to: tf.screen(s - Vec.polar(angle, Board.strikerR * 0.9 + power * 190)))
-            ctx.stroke(band, with: .color(.black.opacity(0.35)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            band.move(to: tf.screen(s)); band.addLine(to: tf.screen(back))
+            ctx.stroke(band, with: .color(pc.opacity(0.55)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            ctx.fill(Path(ellipseIn: tf.rect(center: back, radius: 9)), with: .color(.white.opacity(0.85)))
         }
     }
 }
