@@ -161,12 +161,12 @@ struct LobbyView: View {
                 HStack(spacing: 10) {
                     AvatarCard(emoji: profile.avatar, color: Profile.avatarColors[profile.avatarColor % Profile.avatarColors.count], level: profile.level, size: 52)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.displayName).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                        Text(profile.displayName).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white).lineLimit(1).fixedSize()
                         ZStack(alignment: .leading) {
                             Capsule().fill(.black.opacity(0.4)).frame(width: 86, height: 8)
                             Capsule().fill(Color(hex: 0x7CFF6B)).frame(width: 86 * profile.levelProgress, height: 8)
                         }
-                        Text(profile.title).font(.caption2.bold()).foregroundStyle(Gold.light)
+                        Text(profile.title).font(.caption2.bold()).foregroundStyle(Gold.light).fixedSize()
                     }
                 }
             }

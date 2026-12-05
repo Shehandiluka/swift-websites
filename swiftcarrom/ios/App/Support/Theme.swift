@@ -71,6 +71,8 @@ final class Profile: ObservableObject {
         striker = d.string(forKey: "striker") ?? "classic"
         owned = d.stringArray(forKey: "owned") ?? ["classic", "star"]
         arena = d.string(forKey: "arena") ?? "galle"
+        // persist first-launch random choices (didSet doesn't run inside init)
+        d.set(avatar, forKey: "avatar"); d.set(avatarColor, forKey: "avatarColor"); d.set(coins, forKey: "coins")
     }
 
     var displayName: String { name.trimmingCharacters(in: .whitespaces).isEmpty ? "Player" : name }

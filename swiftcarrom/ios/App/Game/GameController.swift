@@ -77,7 +77,7 @@ final class GameController: ObservableObject {
         case .bot(let level):
             bot = Bot(level: level)
             let skins = ["bolt", "compass", "atom", "sunburst", "crown"]
-            players = [me, PlayerInfo(name: "Bot \(level.title)", avatar: "🤖", color: 6, level: [3, 9, 18][BotLevel.allCases.firstIndex(of: level) ?? 0], skin: skins.randomElement()!)]
+            players = [me, PlayerInfo(name: "Computer", avatar: "🤖", color: 6, level: [3, 9, 18][BotLevel.allCases.firstIndex(of: level) ?? 0], skin: skins.randomElement()!)]
         case .local:
             var p2 = me; p2.name = "Player 2"; p2.avatar = "🦊"; p2.color = (me.color + 3) % Profile.avatarColors.count; p2.skin = "star"
             var p1 = me; p1.name = "Player 1"
