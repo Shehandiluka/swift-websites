@@ -1,0 +1,91 @@
+# Swift Carrom (iOS) – builds on a GitHub cloud Mac and publishes the IPA as a GitHub Release.
+#   SwiftCarrom.ipa  – ad-hoc signed; install with SideStore / AltStore / Sideloadly / 3uTools
+#   altstore.json    – SideStore source (fixed URL on the "swiftcarrom-latest" release) for one-tap updates
+name: Swift Carrom iOS
+on:
+  push:
+    branches: [main]
+    paths: ["swiftcarrom/ios/**", ".github/workflows/swiftcarrom-ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: swiftcarrom-ios
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: swiftcarrom/ios
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Generate project
+        run: xcodegen generate
+      - name: Unit tests (engine, rules, bot)
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[5-9][^(]*\(([0-9A-F-]{36})\)' | head -1 | grep -Eo '[0-9A-F-]{36}')
+          echo "Simulator: $SIM"
+          set -o pipefail
+          xcodebuild test -project SwiftCarrom.xcodeproj -scheme SwiftCarromTests -destination "id=$SIM" \
+            CODE_SIGNING_ALLOWED=NO > test.log 2>&1 && grep -E "Test Case .*(passed|failed)|Executed" test.log | tail -20 \
+            || { grep -E "error:|failed" test.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::$l"; done; tail -40 test.log; exit 1; }
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project SwiftCarrom.xcodeproj -scheme SwiftCarrom -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build > xcodebuild.log 2>&1 \
+            || { grep -E "error:" xcodebuild.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::$l"; done; tail -30 xcodebuild.log; exit 1; }
+          grep -E "warning:" xcodebuild.log | sort -u | head -15 | while IFS= read -r l; do echo "::warning::$l"; done
+          tail -3 xcodebuild.log
+      - name: Package IPA
+        env:
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SwiftCarrom.app Payload/
+          codesign -f -s - Payload/SwiftCarrom.app
+          zip -qry SwiftCarrom.ipa Payload
+          VER=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="swiftcarrom-v$VER-$RUN"
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          git log -1 --pretty=%B | grep -vE '^(Co-Authored-By|Claude-Session):' | sed '/^\s*$/d' > notes.txt
+          python3 - "$VER" "$RUN" "$TAG" "$REPO" <<'PY'
+          import json, os, sys, datetime
+          ver, run, tag, repo = sys.argv[1:5]
+          ipa = f"https://github.com/{repo}/releases/download/{tag}/SwiftCarrom.ipa"
+          size = os.path.getsize("SwiftCarrom.ipa")
+          notes = [l.strip().lstrip("-• ").strip() for l in open("notes.txt") if l.strip()]
+          now = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+          icon = f"https://raw.githubusercontent.com/{repo}/main/swiftcarrom/ios/App/Assets.xcassets/AppIcon.appiconset/icon.png"
+          src = {"name": "Swift Carrom", "identifier": "store.swiftpaypos.swiftcarrom.source", "subtitle": "Carrom by Swift Labs",
+                 "iconURL": icon, "tintColor": "3B6CFF",
+                 "apps": [{"name": "Swift Carrom", "bundleIdentifier": "store.swiftpaypos.swiftcarrom", "developerName": "Swift Labs",
+                           "subtitle": "Online multiplayer carrom", "localizedDescription": "Carrom with online multiplayer, friend rooms, computer opponent and pass & play.",
+                           "iconURL": icon, "tintColor": "3B6CFF", "category": "games",
+                           "versions": [{"version": ver, "buildVersion": run, "date": now, "localizedDescription": "\n".join(notes), "downloadURL": ipa, "size": size, "minOSVersion": "16.0"}],
+                           "appPermissions": {"entitlements": [], "privacy": {}}}],
+                 "news": []}
+          json.dump(src, open("altstore.json", "w"), ensure_ascii=False, indent=1)
+          print(json.dumps(src["apps"][0]["versions"][0], indent=1))
+          PY
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" SwiftCarrom.ipa altstore.json --title "Swift Carrom $TAG" --notes-file notes.txt --latest=false
+          gh release view swiftcarrom-latest >/dev/null 2>&1 || gh release create swiftcarrom-latest --title "Swift Carrom (latest)" --notes "Always the newest Swift Carrom build." --latest=false
+          gh release upload swiftcarrom-latest SwiftCarrom.ipa altstore.json --clobber
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: swiftcarrom-logs
+          path: |
+            swiftcarrom/ios/xcodebuild.log
+            swiftcarrom/ios/test.log
