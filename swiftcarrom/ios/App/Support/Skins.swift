@@ -38,7 +38,7 @@ enum SkinPainter {
             for i in 0..<(points * 2) {
                 let a = Double(i) * .pi / Double(points) + rot
                 let rad = i % 2 == 0 ? outer : inner
-                let pt = CGPoint(x: c.x + cos(a) * rad, y: c.y + sin(a) * rad)
+                let pt = CGPoint(x: c.x + CGFloat(cos(a)) * rad, y: c.y + CGFloat(sin(a)) * rad)
                 if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
             }
             p.closeSubpath(); return p
@@ -114,7 +114,10 @@ enum SkinPainter {
             fillGrad(r, 0x4B2BB8, 0x22106A)
             for i in 0..<12 {
                 let a = Double(i) * .pi / 6
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x + cos(a) * r * 0.78 - r * 0.06, y: c.y + sin(a) * r * 0.78 - r * 0.06, width: r * 0.12, height: r * 0.12)), with: .color(Gold.light))
+                let dx: CGFloat = CGFloat(cos(a)) * r * 0.78
+                let dy: CGFloat = CGFloat(sin(a)) * r * 0.78
+                let dot = CGRect(x: c.x + dx - r * 0.06, y: c.y + dy - r * 0.06, width: r * 0.12, height: r * 0.12)
+                ctx.fill(Path(ellipseIn: dot), with: .color(Gold.light))
             }
             for i in 0..<8 {
                 var petal = Path(ellipseIn: CGRect(x: -r * 0.12, y: -r * 0.58, width: r * 0.24, height: r * 0.5))
@@ -135,7 +138,7 @@ enum SkinPainter {
             ctx.stroke(circle(r * 0.78), with: .color(Gold.mid.opacity(0.7)), style: StrokeStyle(lineWidth: r * 0.04, dash: [r * 0.12, r * 0.05]))
         case "galaxy":
             fillGrad(r, 0x1E2C5E, 0x050914)
-            for (x, y, s) in [(-0.4, -0.35, 0.16), (0.35, -0.1, 0.2), (-0.1, 0.4, 0.12), (0.45, 0.45, 0.1), (-0.5, 0.15, 0.08), (0.1, -0.6, 0.08)] as [(Double, Double, Double)] {
+            for (x, y, s) in [(-0.4, -0.35, 0.16), (0.35, -0.1, 0.2), (-0.1, 0.4, 0.12), (0.45, 0.45, 0.1), (-0.5, 0.15, 0.08), (0.1, -0.6, 0.08)] as [(CGFloat, CGFloat, CGFloat)] {
                 let p = CGPoint(x: c.x + x * r, y: c.y + y * r)
                 var sp = Path()
                 let ss = s * r
@@ -150,7 +153,7 @@ enum SkinPainter {
             for i in 0..<4 {
                 let a = Double(i) * .pi / 2 + .pi / 4
                 var leaf = Path()
-                let p = CGPoint(x: c.x + cos(a) * r * 0.58, y: c.y + sin(a) * r * 0.58)
+                let p = CGPoint(x: c.x + CGFloat(cos(a)) * r * 0.58, y: c.y + CGFloat(sin(a)) * r * 0.58)
                 leaf.move(to: CGPoint(x: p.x, y: p.y - r * 0.12))
                 leaf.addQuadCurve(to: CGPoint(x: p.x, y: p.y + r * 0.14), control: CGPoint(x: p.x + r * 0.14, y: p.y))
                 leaf.addQuadCurve(to: CGPoint(x: p.x, y: p.y - r * 0.12), control: CGPoint(x: p.x - r * 0.14, y: p.y))

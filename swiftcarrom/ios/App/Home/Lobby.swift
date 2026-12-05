@@ -275,10 +275,10 @@ struct MiniBoard: View {
             coin(c, 0xD7261B)
             for k in 0..<6 {
                 let an = Double(k) * .pi / 3 + .pi / 6
-                coin(CGPoint(x: c.x + cos(an) * cr * 2.05, y: c.y + sin(an) * cr * 2.05), k % 2 == 0 ? 0xFFF8E8 : 0x1A1A1A)
-                coin(CGPoint(x: c.x + cos(an) * cr * 4.1, y: c.y + sin(an) * cr * 4.1), k % 2 == 0 ? 0xFFF8E8 : 0x1A1A1A)
+                coin(CGPoint(x: c.x + CGFloat(cos(an)) * cr * 2.05, y: c.y + CGFloat(sin(an)) * cr * 2.05), k % 2 == 0 ? 0xFFF8E8 : 0x1A1A1A)
+                coin(CGPoint(x: c.x + CGFloat(cos(an)) * cr * 4.1, y: c.y + CGFloat(sin(an)) * cr * 4.1), k % 2 == 0 ? 0xFFF8E8 : 0x1A1A1A)
                 let an2 = Double(k) * .pi / 3
-                coin(CGPoint(x: c.x + cos(an2) * cr * 3.55, y: c.y + sin(an2) * cr * 3.55), k % 2 == 0 ? 0x1A1A1A : 0xFFF8E8)
+                coin(CGPoint(x: c.x + CGFloat(cos(an2)) * cr * 3.55, y: c.y + CGFloat(sin(an2)) * cr * 3.55), k % 2 == 0 ? 0x1A1A1A : 0xFFF8E8)
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 12, y: 8)

@@ -3,7 +3,7 @@ import Foundation
 /// WebSocket connection to the Swift Carrom relay (Cloudflare Worker + Durable Objects).
 @MainActor
 final class OnlineClient: ObservableObject {
-    static let defaultServer = "wss://swiftcarrom.shehandsandeep.workers.dev"
+    nonisolated static let defaultServer = "wss://swiftcarrom.shehandsandeep.workers.dev"
 
     enum Status: Equatable {
         case idle
@@ -18,11 +18,11 @@ final class OnlineClient: ObservableObject {
     @Published var roomCode: String?
     var onMessage: (@MainActor ([String: Any]) -> Void)?
 
-    static var server: String {
+    nonisolated static var server: String {
         get { UserDefaults.standard.string(forKey: "server") ?? defaultServer }
         set { UserDefaults.standard.set(newValue, forKey: "server") }
     }
-    static var pid: String {
+    nonisolated static var pid: String {
         if let p = UserDefaults.standard.string(forKey: "pid") { return p }
         let p = UUID().uuidString
         UserDefaults.standard.set(p, forKey: "pid")

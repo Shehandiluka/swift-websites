@@ -163,7 +163,7 @@ struct StarShape: Shape {
         for i in 0..<(points * 2) {
             let a = Double(i) * .pi / Double(points) - .pi / 2
             let rad = i % 2 == 0 ? R : rr
-            let pt = CGPoint(x: c.x + cos(a) * rad, y: c.y + sin(a) * rad)
+            let pt = CGPoint(x: c.x + CGFloat(cos(a)) * rad, y: c.y + CGFloat(sin(a)) * rad)
             if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
         }
         p.closeSubpath()
