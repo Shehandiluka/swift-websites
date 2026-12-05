@@ -1,4 +1,4 @@
-# swiftlk.com + shehanx.com
+# Swift Labs (swiftlabslk.com) + shehanx.me
 
 Two static sites sharing one theme (`assets/theme.css`, `assets/site.js`). No build step.
 
