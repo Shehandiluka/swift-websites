@@ -53,6 +53,11 @@ export async function appRoute(req, env, url) {
     if (p === "/v1/app/translate" && M === "POST") return await translateRoute(req, env);
     if (p === "/v1/app/reply" && M === "POST") return await replyRoute(req, env);
     if (p === "/v1/app/voice" && M === "POST") return await voiceRoute(req, env);
+    if (p === "/v1/app/ai" && M === "POST") return await aiRoute(req, env);
+    if (p === "/v1/app/gifs" && M === "GET") return await gifsRoute(req, env, url);
+    if (p === "/v1/app/backup" && M === "PUT") return await backupPut(req, env);
+    if (p === "/v1/app/backup" && M === "GET") return await backupGet(req, env, url);
+    if (p === "/v1/app/backup" && M === "DELETE") { const a = await account(req, env); await env.MEDIA.delete(`backup/${a.id}/words.json`); return json({ ok: true }); }
     if (p === "/v1/app/config" && M === "GET") return json({ googleSignIn: !!(await googleClient(env)) });
     if (p === "/auth/google/start" && M === "GET") return await googleStart(req, env, url);
     if (p === "/auth/google/callback" && M === "GET") return await googleCallback(req, env, url);
@@ -63,6 +68,7 @@ export async function appRoute(req, env, url) {
     }
     if (p === "/v1/app/account" && M === "DELETE") {
       const a = await account(req, env);
+      await env.MEDIA.delete(`backup/${a.id}/words.json`);
       await env.DB.batch([
         env.DB.prepare("DELETE FROM app_sessions WHERE account_id=?").bind(a.id),
         env.DB.prepare("UPDATE app_installs SET account_id=NULL WHERE account_id=?").bind(a.id),
@@ -89,7 +95,7 @@ export async function appRoute(req, env, url) {
 // ---------------------------------------------------------------- translator (Google Cloud Translation + cheapest Gemini)
 // Plain text → Cloud Translation (first 500,000 characters a month are free). Over the monthly cap, or for replies and
 // voice messages → the cheapest Gemini model with thinking off. Every install and IP has daily limits.
-const LIMITS = { trReq: 200, trChars: 30000, reply: 80, voice: 25, ipFactor: 3, monthChars: 490000, aiDay: 3000 };
+const LIMITS = { trReq: 200, trChars: 30000, reply: 80, voice: 25, ai: 60, gifs: 300, ipFactor: 3, monthChars: 490000, aiDay: 3000 };
 async function limits(env) {
   let o = {}; try { o = JSON.parse((await cfg(env, "tr_limits")) || "{}"); } catch {}
   return { ...LIMITS, ...o };
@@ -326,6 +332,87 @@ async function account(req, env) {
   return a;
 }
 const accountJSON = a => ({ id: a.id, provider: a.provider, email: a.email, name: a.name, picture: a.picture, plan: a.plan, createdAt: a.created_at });
+
+// ---------------------------------------------------------------- Swift AI (Android keyboard; same actions as the iPhone app)
+const AI_RULE = "Return ONLY the final text, no quotes, no explanations.";
+const AI_ACTIONS = {
+  toEnglish: t => `Translate this (it may be Sinhala, Singlish or mixed) into natural English. ${AI_RULE}\n\n${t}`,
+  toSinhala: t => `Translate this into natural, everyday Sinhala written in Sinhala Unicode script. ${AI_RULE}\n\n${t}`,
+  toTamil: t => `Translate this into natural Tamil in Tamil script. ${AI_RULE}\n\n${t}`,
+  fix: t => `Fix the spelling and grammar of this text, keep its language (Sinhala stays Sinhala, English stays English) and meaning. If it is Singlish (Sinhala in Latin letters), keep it Singlish. ${AI_RULE}\n\n${t}`,
+  formal: t => `Rewrite this text in a polite, professional tone, same language. ${AI_RULE}\n\n${t}`,
+  friendly: t => `Rewrite this text in a warm, friendly, casual tone, same language. ${AI_RULE}\n\n${t}`,
+  shorter: t => `Make this text shorter and clearer, same language. ${AI_RULE}\n\n${t}`,
+  reply: t => `Write 3 short alternative replies to this message, in the same language as the message, one per line, without numbering. ${AI_RULE}\n\nMessage:\n${t}`,
+  ask: t => `Answer helpfully and concisely (at most 120 words). If the question is in Sinhala or Singlish, answer in Sinhala script.\n\n${t}`,
+  emoji: t => `Add a few fitting emojis to this text without changing the words. ${AI_RULE}\n\n${t}`,
+};
+async function aiRoute(req, env) {
+  const b = await req.json().catch(() => fail(400, "bad_json"));
+  const text = typeof b.text === "string" ? b.text.slice(0, 3000) : "";
+  const make = AI_ACTIONS[b.action];
+  if (!text.trim() || !make) fail(400, "bad_request");
+  await guard(env, req, b, "ai", (await limits(env)).ai);
+  const out = unU(await gemini(env, [{ text: make(text) }], false)).replace(/^["“]|["”]$/g, "").trim();
+  return json({ text: out });
+}
+
+// ---------------------------------------------------------------- GIF search (Tenor), safe-search on, cached for an hour
+async function gifsRoute(req, env, url) {
+  const b = { installId: url.searchParams.get("install") };
+  await guard(env, req, b, "gif", (await limits(env)).gifs);
+  const key = env.TENOR_KEY || await cfg(env, "tenor_key") || await cfg(env, "translate_key");
+  if (!key) fail(503, "gifs_not_configured");
+  const q = (clean(url.searchParams.get("q"), 60) || "").trim();
+  const pos = clean(url.searchParams.get("pos"), 40) || "";
+  const locale = /^[a-z]{2}(_[A-Z]{2})?$/.test(url.searchParams.get("locale") || "") ? url.searchParams.get("locale") : "en_US";
+  const qs = new URLSearchParams({ key, client_key: "swiftakuru", limit: "30", media_filter: "tinygif,gif,nanogif", contentfilter: "high", locale, country: "LK" });
+  if (pos) qs.set("pos", pos);
+  if (q) qs.set("q", q);
+  const api = `https://tenor.googleapis.com/v2/${q ? "search" : "featured"}?${qs}`;
+  const cacheKey = new Request(`https://gif-cache.swiftakuru/${q ? "s" : "f"}?q=${encodeURIComponent(q.toLowerCase())}&pos=${encodeURIComponent(pos)}&l=${locale}`);
+  const cache = caches.default;
+  let hit = await cache.match(cacheKey);
+  if (hit) return new Response(hit.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
+  const r = await fetch(api);
+  if (!r.ok) { console.log("tenor_status", r.status); fail(502, r.status === 403 || r.status === 400 ? "gifs_not_configured" : "gifs_failed"); }
+  const j = await r.json();
+  const items = (j.results || []).map(x => {
+    const m = x.media_formats || {}, t = m.tinygif || m.nanogif || m.gif;
+    if (!t) return null;
+    return { id: x.id, preview: (m.nanogif || t).url, gif: t.url, full: (m.gif || t).url, w: t.dims?.[0] || 0, h: t.dims?.[1] || 0, title: (x.content_description || "").slice(0, 80) };
+  }).filter(Boolean);
+  const body = JSON.stringify({ items, next: j.next || "" });
+  await cache.put(cacheKey, new Response(body, { headers: { "cache-control": "public, max-age=3600" } }));
+  return new Response(body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
+}
+
+// ---------------------------------------------------------------- learned-words backup (Google account, private R2 object)
+// Portable format shared by iPhone and Android: { v:1, platform, words, romanOf, picks, lastDay, lm:{w,c,ch} }.
+const MAX_BACKUP = 6 * 1024 * 1024;
+async function backupPut(req, env) {
+  const a = await account(req, env);
+  await limit(env, "backup:" + a.id, 40, DAY);
+  const len = Number(req.headers.get("content-length") || 0);
+  if (len > MAX_BACKUP) fail(413, "too_large");
+  const raw = await req.arrayBuffer();
+  if (!raw.byteLength || raw.byteLength > MAX_BACKUP) fail(raw.byteLength ? 413 : 400, raw.byteLength ? "too_large" : "empty");
+  let j; try { j = JSON.parse(new TextDecoder().decode(raw)); } catch { fail(400, "bad_json"); }
+  if (!j || j.v !== 1 || typeof j.words !== "object") fail(400, "bad_backup");
+  const words = Object.keys(j.words || {}).length;
+  const platform = ["ios", "android"].includes(j.platform) ? j.platform : "other";
+  await env.MEDIA.put(`backup/${a.id}/words.json`, raw, { httpMetadata: { contentType: "application/json" },
+    customMetadata: { platform, words: String(words), at: String(now()) } });
+  return json({ ok: true, words, at: now() });
+}
+async function backupGet(req, env, url) {
+  const a = await account(req, env);
+  const o = url.searchParams.get("info") ? await env.MEDIA.head(`backup/${a.id}/words.json`) : await env.MEDIA.get(`backup/${a.id}/words.json`);
+  if (!o) return json({ exists: false });
+  const meta = { exists: true, platform: o.customMetadata?.platform || "", words: Number(o.customMetadata?.words || 0), at: Number(o.customMetadata?.at || 0), size: o.size };
+  if (url.searchParams.get("info")) return json(meta);
+  return new Response(o.body, { headers: { "content-type": "application/json", "cache-control": "no-store", "x-backup-at": String(meta.at), "x-backup-words": String(meta.words), ...CORS } });
+}
 
 // ---------------------------------------------------------------- admin
 async function adminLogin(req, env) {
