@@ -357,11 +357,11 @@ async function aiRoute(req, env) {
   return json({ text: out });
 }
 
-// ---------------------------------------------------------------- GIF search (Tenor), safe-search on, cached for an hour
+// ---------------------------------------------------------------- GIF search (KLIPY, Tenor-compatible API — Tenor API closed 30 Jun 2026), safe-search on, cached for an hour
 async function gifsRoute(req, env, url) {
   const b = { installId: url.searchParams.get("install") };
   await guard(env, req, b, "gif", (await limits(env)).gifs);
-  const key = env.TENOR_KEY || await cfg(env, "tenor_key") || await cfg(env, "translate_key");
+  const key = env.KLIPY_KEY || await cfg(env, "klipy_key");
   if (!key) fail(503, "gifs_not_configured");
   const q = (clean(url.searchParams.get("q"), 60) || "").trim();
   const pos = clean(url.searchParams.get("pos"), 40) || "";
@@ -369,13 +369,13 @@ async function gifsRoute(req, env, url) {
   const qs = new URLSearchParams({ key, client_key: "swiftakuru", limit: "30", media_filter: "tinygif,gif,nanogif", contentfilter: "high", locale, country: "LK" });
   if (pos) qs.set("pos", pos);
   if (q) qs.set("q", q);
-  const api = `https://tenor.googleapis.com/v2/${q ? "search" : "featured"}?${qs}`;
+  const api = `https://api.klipy.com/v2/${q ? "search" : "featured"}?${qs}`;
   const cacheKey = new Request(`https://gif-cache.swiftakuru/${q ? "s" : "f"}?q=${encodeURIComponent(q.toLowerCase())}&pos=${encodeURIComponent(pos)}&l=${locale}`);
   const cache = caches.default;
   let hit = await cache.match(cacheKey);
   if (hit) return new Response(hit.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
   const r = await fetch(api);
-  if (!r.ok) { console.log("tenor_status", r.status); fail(502, r.status === 403 || r.status === 400 ? "gifs_not_configured" : "gifs_failed"); }
+  if (!r.ok) { console.log("gif_status", r.status); fail(502, r.status === 403 || r.status === 400 ? "gifs_not_configured" : "gifs_failed"); }
   const j = await r.json();
   const items = (j.results || []).map(x => {
     const m = x.media_formats || {}, t = m.tinygif || m.nanogif || m.gif;
@@ -514,7 +514,7 @@ async function adminApi(p, req, env, url) {
       const b = await req.json().catch(() => ({}));
       const set = (k, v) => env.DB.prepare("INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, v).run();
       const del = k => env.DB.prepare("DELETE FROM config WHERE k=?").bind(k).run();
-      for (const [f, k] of [["translateKey", "translate_key"], ["geminiKey", "gemini_key"]]) {
+      for (const [f, k] of [["translateKey", "translate_key"], ["geminiKey", "gemini_key"], ["klipyKey", "klipy_key"]]) {
         if (b[f] === "-") await del(k); else if (typeof b[f] === "string" && b[f].trim().length >= 20) await set(k, b[f].trim().slice(0, 200));
       }
       if (typeof b.model === "string") { const m = b.model.trim(); if (!m) await del("ai_model"); else if (/^[\w.-]{3,60}$/.test(m)) await set("ai_model", m); }
@@ -524,7 +524,7 @@ async function adminApi(p, req, env, url) {
       }
     }
     const d = today();
-    return json({ translateKey: !!(env.TRANSLATE_KEY || await cfg(env, "translate_key")), geminiKey: !!(env.GEMINI_KEY || await cfg(env, "gemini_key")),
+    return json({ translateKey: !!(env.TRANSLATE_KEY || await cfg(env, "translate_key")), geminiKey: !!(env.GEMINI_KEY || await cfg(env, "gemini_key")), klipyKey: !!(env.KLIPY_KEY || await cfg(env, "klipy_key")),
       model: (await cfg(env, "ai_model")) || "gemini-flash-lite-latest", limits: await limits(env),
       monthChars: await counter(env, `trm:${month()}`), aiToday: await counter(env, `ai:all:${d}`) });
   }

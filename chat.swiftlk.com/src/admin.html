@@ -57,6 +57,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26p
   <div style="display:grid;gap:8px">
    <label>Cloud Translation API key <input id="ktr" placeholder="AIza… (leave empty = keep)" style="width:100%"></label>
    <label>Gemini API key <input id="kgm" placeholder="AIza… (leave empty = keep)" style="width:100%"></label>
+   <label>KLIPY GIF API key (partner.klipy.com) <input id="kkl" placeholder="leave empty = keep" style="width:100%"></label>
    <label>Gemini model <input id="kmd" placeholder="gemini-flash-lite-latest" style="width:100%"></label>
    <label>Limits (per install per day / month cap) <input id="klim" style="width:100%"></label>
    <button onclick="saveAI()">Save</button></div></div>
@@ -103,9 +104,9 @@ async function installs(){const d=await api('installs');
  $('tbl').innerHTML=d.installs.length?`<table><tr><th>Install</th><th>Account</th><th>Version</th><th>iOS</th><th>Device</th><th>Lang</th><th>Via</th><th>Keyboard</th><th>Full access</th><th>Opens</th><th>First</th><th>Last</th></tr>${d.installs.map(i=>`<tr>
  <td class="mute">${esc(i.install_id.slice(0,8))}</td><td>${esc(i.email)||'<span class="mute">—</span>'}</td><td>${esc(i.app_version)} (${esc(i.build)})</td><td>${esc(i.ios)}</td><td>${esc(i.model)}</td><td>${esc(i.locale)}</td><td>${esc(i.source)}</td>
  <td>${i.keyboard_on?'<span class="ok">on</span>':'off'}</td><td>${i.full_access==null?'—':i.full_access?'<span class="ok">yes</span>':'no'}</td><td>${i.opens}</td><td>${date(i.first_seen)}</td><td>${ago(i.last_seen)}</td></tr>`).join('')}</table>`:'<p class="mute">No installs yet.</p>'}
-async function ai(){const d=await api('ai');$('aiinfo').innerHTML=`Cloud Translation key: <b>${d.translateKey?'set ✓':'not set'}</b> · Gemini key: <b>${d.geminiKey?'set ✓':'not set'}</b><br>This month: <b>${(d.monthChars||0).toLocaleString()}</b> / ${d.limits.monthChars.toLocaleString()} free characters · AI requests today: <b>${d.aiToday||0}</b>`;$('kmd').value=d.model;$('klim').value=JSON.stringify(d.limits)}
+async function ai(){const d=await api('ai');$('aiinfo').innerHTML=`Cloud Translation key: <b>${d.translateKey?'set ✓':'not set'}</b> · Gemini key: <b>${d.geminiKey?'set ✓':'not set'}</b> · GIF (KLIPY) key: <b>${d.klipyKey?'set ✓':'not set'}</b><br>This month: <b>${(d.monthChars||0).toLocaleString()}</b> / ${d.limits.monthChars.toLocaleString()} free characters · AI requests today: <b>${d.aiToday||0}</b>`;$('kmd').value=d.model;$('klim').value=JSON.stringify(d.limits)}
 async function saveAI(){let lim;try{lim=JSON.parse($('klim').value)}catch{alert('Limits must be JSON');return}
- await api('ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({translateKey:$('ktr').value,geminiKey:$('kgm').value,model:$('kmd').value,limits:lim})});$('ktr').value='';$('kgm').value='';ai()}
+ await api('ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({translateKey:$('ktr').value,geminiKey:$('kgm').value,klipyKey:$('kkl').value,model:$('kmd').value,limits:lim})});$('ktr').value='';$('kgm').value='';$('kkl').value='';ai()}
 async function testers(){const d=await api('testers');$('tcode').textContent=d.code||'(off)';
  $('testers').innerHTML=d.testers.length?d.testers.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(p)}</span><button onclick="tester('DELETE','${esc(p)}')">Remove</button></div>`).join(''):'<p class="mute">No testers — the test code works for nobody.</p>'}
 async function tester(m,p){await api('testers',{method:m,headers:{'content-type':'application/json'},body:JSON.stringify({phone:p||$('tph').value})});$('tph').value='';testers()}
