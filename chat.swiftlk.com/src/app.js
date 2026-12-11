@@ -168,7 +168,7 @@ function parseJSON(t) {
 }
 const NO_ESC = "Write every language in its own real characters (UTF-8). Never use \\u escape sequences.";
 
-async function cloudTranslate(env, text, target) {
+export async function cloudTranslate(env, text, target) {
   const key = env.TRANSLATE_KEY || await cfg(env, "translate_key");
   if (!key) return null;
   const r = await fetch("https://translation.googleapis.com/language/translate/v2", {

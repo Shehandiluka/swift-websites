@@ -9,6 +9,7 @@
 //   breaking  — the same story from 2+ different outlets → shown within the user's daily limit
 //   normal    — everything else → news list in the app + the daily digest
 
+import { cloudTranslate } from "./app.js";
 const now = () => Math.floor(Date.now() / 1000);
 
 // Feeds: a broken or blocked feed is skipped and reported in the admin page.
@@ -149,9 +150,22 @@ async function notifyCluster(env, id) {
   if (!c || RANK[c.tier] <= RANK[c.notified] || c.tier === "normal") return;
   const outlets = JSON.parse(c.outlets).map(o => FEEDS.find(f => f.id === o)?.name || o);
   const data = { type: "news", tier: c.tier, cat: c.cat, id: c.id, title: c.title, link: c.link, src: outlets.join(", "), at: String(c.updated) };
-  const ok = await sendTopic(env, "news_" + c.lang, data, c.tier === "emergency" ? 6 * 3600 : 3 * 3600);
+  const ttl = c.tier === "emergency" ? 6 * 3600 : 3 * 3600;
+  const ok = await sendTopic(env, "news_" + c.lang, data, ttl);
+  // Sinhala readers also get English-only stories, translated (unless a Sinhala outlet already has the same story)
+  if (c.lang === "en" && !(await siHasStory(env, c))) {
+    const t = await cloudTranslate(env, c.title, "si").catch(() => null);
+    if (t?.translation) await sendTopic(env, "news_si", { ...data, title: t.translation + " (පරිවර්තනය)" }, ttl);
+  }
   await env.DB.prepare("UPDATE news_clusters SET notified=? WHERE id=?").bind(c.tier, id).run();
   await env.DB.prepare("INSERT INTO news_sends (cluster, tier, lang, title, ok, at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, c.tier, c.lang, c.title, ok ? 1 : 0, now()).run();
+}
+
+/** Does a Sinhala outlet already have this story? (same numbers / names in the title) */
+async function siHasStory(env, c) {
+  const si = (await env.DB.prepare("SELECT tokens FROM news_clusters WHERE lang='si' AND created > ? AND n >= ?").bind(now() - 12 * 3600, c.n >= 2 ? 2 : 1).all()).results;
+  const latin = JSON.parse(c.tokens).filter(w => /[0-9]/.test(w) || w.length >= 5);
+  return si.some(r => { const t = JSON.parse(r.tokens); return latin.filter(w => t.includes(w)).length >= 2; });
 }
 
 async function topStories(env, lang, hours, max) {
@@ -162,7 +176,14 @@ async function sendDigest(env, slot) {
   if (await cfg(env, `news_digest_${slot}`) === day) return;
   await setCfg(env, `news_digest_${slot}`, day);
   for (const lang of ["si", "en"]) {
-    const top = await topStories(env, lang, 14, 5);
+    let top = await topStories(env, lang, 14, 5);
+    if (lang === "si" && top.length < 5) {
+      // not enough Sinhala stories: fill with the biggest English ones, translated
+      for (const e of await topStories(env, "en", 14, 5 - top.length)) {
+        const t = await cloudTranslate(env, e.title, "si").catch(() => null);
+        top.push({ ...e, title: t?.translation || e.title });
+      }
+    }
     if (!top.length) continue;
     const ok = await sendTopic(env, "news_" + lang, { type: "digest", slot, items: JSON.stringify(top.map(t => ({ t: t.title, l: t.link, s: t.source }))) }, 6 * 3600, false);
     await env.DB.prepare("INSERT INTO news_sends (cluster, tier, lang, title, ok, at) VALUES (NULL, 'digest', ?, ?, ?, ?)").bind(lang, `${slot} digest (${top.length})`, ok ? 1 : 0, now()).run();
