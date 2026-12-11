@@ -88,6 +88,7 @@ const RANK = { none: 0, normal: 1, breaking: 2, emergency: 3 };
 // ---------------------------------------------------------------- ingest (cron)
 export async function newsCron(env, when = new Date()) {
   await ensureTables(env);
+  await setCfg(env, "news_last", now());
   // a couple of feeds per run (every 5 min) keeps each run small
   const start = Number(await cfg(env, "news_feed_idx") || 0);
   const batch = [0, 1, 2].map(i => FEEDS[(start + i) % FEEDS.length]);
@@ -220,4 +221,14 @@ export async function newsAdmin(env) {
 }
 export async function newsTest(env, lang) {
   return await sendTopic(env, "news_" + (lang === "en" ? "en" : "si"), { type: "news", tier: "breaking", cat: "general", id: "test-" + now(), title: lang === "en" ? "Test notification from Swift Akuru news" : "Swift Akuru ප්‍රවෘත්ති — පරීක්ෂණ notification එකක්", link: "https://akuru.swiftlabslk.com", src: "Swift Akuru", at: String(now()) }, 600);
+}
+
+/** Backup for the cron trigger: app traffic also keeps news fresh (at most once per 4 minutes). */
+export async function newsTick(env, ctx) {
+  try {
+    const last = Number(await cfg(env, "news_last") || 0);
+    if (now() - last < 240) return;
+    await setCfg(env, "news_last", now());
+    ctx.waitUntil(newsCron(env).catch(e => console.log("news_tick_failed", e && e.message)));
+  } catch { /* config table busy — next request will try */ }
 }

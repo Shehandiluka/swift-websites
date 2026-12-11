@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 import { isAppRoute, appRoute } from "./app.js";
-import { newsCron } from "./news.js";
+import { newsCron, newsTick } from "./news.js";
 import { LANDING_HTML, LOGO_B64 } from "./landing.html.js";
 
 export default {
@@ -37,7 +37,7 @@ export default {
         if (url.pathname === "/download/android") return Response.redirect("https://raw.githubusercontent.com/Shehandiluka/swift-releases/main/android/swiftakuru/SwiftAkuru.apk", 302);
       }
       if (url.pathname === "/" || url.pathname === "/v1/health") return json({ ok: true, service: "swiftakuru-chat", version: 1 });
-      if (isAppRoute(url.pathname)) return await appRoute(request, env, url);
+      if (isAppRoute(url.pathname)) { if (url.pathname.startsWith("/v1/app/")) await newsTick(env, ctx); return await appRoute(request, env, url); }
       const res = await route(request, env, url);
       if (Math.random() < 0.02) ctx.waitUntil(cleanup(env));
       return res;
