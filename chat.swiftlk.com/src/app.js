@@ -354,6 +354,7 @@ const AI_ACTIONS = {
   toSinhala: t => `Translate this into natural, everyday Sinhala written in Sinhala Unicode script. ${AI_RULE}\n\n${t}`,
   toTamil: t => `Translate this into natural Tamil in Tamil script. ${AI_RULE}\n\n${t}`,
   fix: t => `Fix the spelling and grammar of this text, keep its language (Sinhala stays Sinhala, English stays English) and meaning. If it is Singlish (Sinhala in Latin letters), keep it Singlish. ${AI_RULE}\n\n${t}`,
+  rewrite: t => `Rewrite this text so it reads better: clearer, more natural, same meaning, same language (Sinhala stays Sinhala, English stays English). ${AI_RULE}\n\n${t}`,
   formal: t => `Rewrite this text in a polite, professional tone, same language. ${AI_RULE}\n\n${t}`,
   friendly: t => `Rewrite this text in a warm, friendly, casual tone, same language. ${AI_RULE}\n\n${t}`,
   shorter: t => `Make this text shorter and clearer, same language. ${AI_RULE}\n\n${t}`,
