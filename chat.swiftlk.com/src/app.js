@@ -5,6 +5,7 @@
 import { ADMIN_HTML } from "./admin.html.js";
 import { PRIVACY_HTML } from "./privacy.html.js";
 import { DELETE_HTML } from "./delete.html.js";
+import qrcode from "qrcode-generator";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -84,6 +85,8 @@ export async function appRoute(req, env, url) {
       "permissions-policy": "camera=(), microphone=(), geolocation=()",
       "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
     if (p === "/admin/login" && M === "POST") return await adminLogin(req, env);
+    if (p === "/admin/code" && M === "POST") return await adminCode(req, env);
+    if (p === "/admin/finish" && M === "GET") return await adminFinish(req, env, url);
     if (p === "/admin/logout" && M === "POST") return json({ ok: true }, 200, { "set-cookie": "sa_admin=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict" });
     if (p.startsWith("/admin/api/")) { await adminAuth(req, env); return await adminApi(p, req, env, url); }
     fail(404, "not_found");
@@ -272,7 +275,11 @@ async function googleClient(env) {
   const secret = env.GOOGLE_CLIENT_SECRET || await cfg(env, "google_client_secret");
   return id && secret ? { id, secret } : null;
 }
-const callbackURL = url => url.origin + "/auth/google/callback";
+// The redirect URI registered with Google. Admin sign-in started on another of our domains still comes back here,
+// then hands over to that domain with a one-time code.
+const CANON = "https://swiftakuru-chat.shehandsandeep.workers.dev";
+const ADMIN_HOSTS = ["akuru.swiftlabslk.com", "swiftakuru-chat.shehandsandeep.workers.dev", "chat.swiftlk.com"];
+const callbackURL = url => (url.searchParams.get("admin") === "1" || url.pathname === "/auth/google/callback" ? CANON : url.origin) + "/auth/google/callback";
 
 async function googleStart(req, env, url) {
   await limit(env, "gstart:" + ip(req), 30, 3600);
@@ -281,7 +288,7 @@ async function googleStart(req, env, url) {
   const state = randomHex(16), verifier = randomHex(32);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", enc.encode(verifier)));
   // ?admin=1 → the admin dashboard's "Continue with Google"; marked in the state row, no app account is created
-  const install = url.searchParams.get("admin") === "1" ? ADMIN_MARK : clean(url.searchParams.get("install"), 40);
+  const install = url.searchParams.get("admin") === "1" ? ADMIN_MARK + (ADMIN_HOSTS.includes(url.hostname) ? url.hostname : ADMIN_HOSTS[0]) : clean(url.searchParams.get("install"), 40);
   await env.DB.prepare("INSERT INTO oauth_states (state, verifier, install_id, created_at) VALUES (?, ?, ?, ?)").bind(state, verifier, install, now()).run();
   const q = new URLSearchParams({ client_id: g.id, redirect_uri: callbackURL(url), response_type: "code", scope: "openid email profile",
     state, code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account" });
@@ -296,8 +303,9 @@ async function googleCallback(req, env, url) {
   const state = url.searchParams.get("state") || "", code = url.searchParams.get("code");
   const st = await env.DB.prepare("SELECT * FROM oauth_states WHERE state=?").bind(state).first();
   await env.DB.prepare("DELETE FROM oauth_states WHERE state=? OR created_at < ?").bind(state, now() - 900).run();
-  const isAdmin = st?.install_id === ADMIN_MARK;
-  const back = isAdmin ? (p => adminRedirect(p)) : appRedirect;
+  const isAdmin = typeof st?.install_id === "string" && st.install_id.startsWith(ADMIN_MARK);
+  const adminHost = isAdmin ? st.install_id.slice(ADMIN_MARK.length) : null;
+  const back = isAdmin ? (p => adminRedirect(p, adminHost)) : appRedirect;
   if (url.searchParams.get("error")) return back({ error: "cancelled" });
   if (!st || !code || now() - st.created_at > 900) return back({ error: "expired" });
   const g = await googleClient(env);
@@ -311,7 +319,7 @@ async function googleCallback(req, env, url) {
   // id_token came straight from Google's token endpoint over TLS: its claims can be trusted; still check audience/issuer/expiry.
   const claims = JSON.parse(atob(tok.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
   if (claims.aud !== g.id || !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) || claims.exp < now()) return back({ error: "google_failed" });
-  if (isAdmin) return await adminGoogle(req, env, claims);
+  if (isAdmin) return await adminGoogle(req, env, claims, adminHost);
   const n = now();
   let a = await env.DB.prepare("SELECT * FROM app_accounts WHERE provider='google' AND sub=?").bind(String(claims.sub)).first();
   if (!a) {
@@ -421,43 +429,112 @@ async function backupGet(req, env, url) {
 }
 
 // ---------------------------------------------------------------- admin
-const ADMIN_MARK = "!admin";
+const ADMIN_MARK = "!admin:";
 const DEFAULT_ADMINS = "shehandilukas@gmail.com";
-function adminRedirect(params) {
-  return new Response(null, { status: 302, headers: { location: "/admin?" + new URLSearchParams(params), "cache-control": "no-store" } });
+const SESSION = 12 * 3600;            // admin sessions last 12 hours
+const COOKIE = "Path=/admin; HttpOnly; Secure; SameSite=Strict";
+function adminRedirect(params, host) {
+  const base = host && ADMIN_HOSTS.includes(host) ? "https://" + host : "";
+  return new Response(null, { status: 302, headers: { location: base + "/admin?" + new URLSearchParams(params), "cache-control": "no-store" } });
 }
-async function adminCookie(env) {
-  const key = await cfgOrCreate(env, "admin_key", () => randomHex(32));
-  const exp = now() + 7 * DAY;
-  return `sa_admin=${exp}.${await hmac(key, "admin." + exp)}; Path=/admin; Max-Age=${7 * DAY}; HttpOnly; Secure; SameSite=Strict`;
+async function adminKey(env) { return await cfgOrCreate(env, "admin_key", () => randomHex(32)); }
+async function signed(env, kind, ttl) { const exp = now() + ttl; return `${exp}.${await hmac(await adminKey(env), kind + "." + exp)}`; }
+async function checkSigned(env, kind, v) {
+  const [exp, sig] = String(v || "").split(".");
+  const key = await cfg(env, "admin_key");
+  return !!(key && exp && sig && Number(exp) >= now() && safeEq(await hmac(key, kind + "." + exp), sig));
 }
+const cookieVal = (req, name) => { const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith(name + "=")); return c ? c.slice(name.length + 1) : null; };
+async function sessionCookie(env) { return `sa_admin=${await signed(env, "admin", SESSION)}; Max-Age=${SESSION}; ${COOKIE}`; }
+/** First factor passed: full session if no authenticator is set, else a 5-minute "enter your code" step. */
+async function afterFirstFactor(env) {
+  if (await cfg(env, "admin_totp")) return { totp: true, cookie: `sa_pre=${await signed(env, "pre", 300)}; Max-Age=300; ${COOKIE}` };
+  return { totp: false, cookie: await sessionCookie(env) };
+}
+
 /** Google sign-in for the dashboard: only verified addresses on the admin list (config "admin_emails", comma separated). */
-async function adminGoogle(req, env, claims) {
-  await limit(env, "adminlogin:" + ip(req), 8, 900);
+async function adminGoogle(req, env, claims, host) {
+  await limit(env, "adminlogin:" + ip(req), 10, 900);
   const allowed = ((await cfg(env, "admin_emails")) || DEFAULT_ADMINS).split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
   const email = String(claims.email || "").toLowerCase();
-  if (claims.email_verified !== true || !allowed.includes(email)) return adminRedirect({ error: "not_admin", email });
-  return new Response(null, { status: 302, headers: { location: "/admin", "cache-control": "no-store", "set-cookie": await adminCookie(env) } });
+  if (claims.email_verified !== true || !allowed.includes(email)) return adminRedirect({ error: "not_admin", email }, host);
+  // hand over to the domain the admin started on with a one-time code (cookies can't cross domains)
+  const code = randomHex(24);
+  await env.DB.prepare("INSERT INTO oauth_states (state, verifier, install_id, created_at) VALUES (?, '-', '!adminok', ?)").bind(await sha256(code), now()).run();
+  return new Response(null, { status: 302, headers: { location: `https://${host}/admin/finish?c=${code}`, "cache-control": "no-store" } });
+}
+async function adminFinish(req, env, url) {
+  const h = await sha256(url.searchParams.get("c") || "");
+  const row = await env.DB.prepare("SELECT created_at FROM oauth_states WHERE state=? AND install_id='!adminok'").bind(h).first();
+  await env.DB.prepare("DELETE FROM oauth_states WHERE state=?").bind(h).run();
+  if (!row || now() - row.created_at > 120) return adminRedirect({ error: "expired" });
+  const f = await afterFirstFactor(env);
+  return new Response(null, { status: 302, headers: { location: f.totp ? "/admin?step=code" : "/admin", "cache-control": "no-store", "set-cookie": f.cookie } });
+}
+
+// ---- password: PBKDF2-SHA256 (old salted-SHA256 hashes are upgraded on the next good login)
+const PBKDF2_ITER = 100000;
+async function pbkdf2(pw, saltHex, iter) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const salt = new Uint8Array(saltHex.match(/../g).map(x => parseInt(x, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, k, 256));
+}
+async function hashPassword(pw) { const salt = randomHex(16); return `pbkdf2$${PBKDF2_ITER}$${salt}$${await pbkdf2(pw, salt, PBKDF2_ITER)}`; }
+async function checkPassword(env, pw) {
+  const stored = await cfg(env, "admin_pw");
+  if (!stored || typeof pw !== "string" || pw.length > 200) return false;
+  if (stored.startsWith("pbkdf2$")) { const [, it, salt, h] = stored.split("$"); return safeEq(await pbkdf2(pw, salt, Number(it)), h); }
+  const [salt, h] = stored.split(":");
+  const ok = safeEq(await sha256(salt + pw), h);
+  if (ok) await env.DB.prepare("UPDATE config SET v=? WHERE k='admin_pw'").bind(await hashPassword(pw)).run();
+  return ok;
 }
 async function adminLogin(req, env) {
-  await limit(env, "adminlogin:" + ip(req), 8, 900);
-  await limit(env, "adminlogin:all", 40, 3600);          // also slows down attacks spread over many IPs
+  await limit(env, "adminlogin:" + ip(req), 5, 900);
+  await limit(env, "adminlogin:all", 30, 3600);          // also slows down attacks spread over many IPs
   const b = await req.json().catch(() => ({}));
-  const stored = await cfg(env, "admin_pw");               // "salt:sha256(salt+password)"
-  if (!stored || typeof b.password !== "string") fail(401, "bad_password");
-  const [salt, h] = stored.split(":");
-  if (!safeEq(await sha256(salt + b.password), h)) fail(401, "bad_password");
-  const key = await cfgOrCreate(env, "admin_key", () => randomHex(32));
-  const exp = now() + 7 * DAY;
-  const cookie = exp + "." + await hmac(key, "admin." + exp);
-  return json({ ok: true }, 200, { "set-cookie": `sa_admin=${cookie}; Path=/admin; Max-Age=${7 * DAY}; HttpOnly; Secure; SameSite=Strict` });
+  if (!(await checkPassword(env, b.password))) fail(401, "bad_password");
+  const f = await afterFirstFactor(env);
+  return json({ ok: true, totp: f.totp }, 200, { "set-cookie": f.cookie });
 }
+
+// ---- Google Authenticator (TOTP, RFC 6238: SHA-1, 6 digits, 30 s)
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const b32enc = bytes => { let bits = "", out = ""; for (const b of bytes) bits += b.toString(2).padStart(8, "0"); for (let i = 0; i + 5 <= bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5), 2)]; return out; };
+const b32dec = s => { let bits = ""; for (const c of s.replace(/=+$/, "")) { const v = B32.indexOf(c); if (v < 0) return null; bits += v.toString(2).padStart(5, "0"); } const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return new Uint8Array(out); };
+async function hotp(secret, counter) {
+  const k = await crypto.subtle.importKey("raw", b32dec(secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const msg = new Uint8Array(8); let c = counter; for (let i = 7; i >= 0; i--) { msg[i] = c & 255; c = Math.floor(c / 256); }
+  const h = new Uint8Array(await crypto.subtle.sign("HMAC", k, msg)); const o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, "0");
+}
+/** Checks a code (±30 s for clock drift); a code that was already used can't be used again. */
+async function totpOk(env, secret, code, lastKey) {
+  code = String(code || "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code) || !secret) return false;
+  const t = Math.floor(now() / 30), last = Number((lastKey && await cfg(env, lastKey)) || 0);
+  for (const w of [0, -1, 1]) {
+    if (t + w <= last) continue;
+    if (safeEq(await hotp(secret, t + w), code)) {
+      if (lastKey) await env.DB.prepare("INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(lastKey, String(t + w)).run();
+      return true;
+    }
+  }
+  return false;
+}
+async function adminCode(req, env) {
+  await limit(env, "admincode:" + ip(req), 6, 900);
+  await limit(env, "admincode:all", 30, 3600);
+  if (!(await checkSigned(env, "pre", cookieVal(req, "sa_pre")))) fail(401, "login");
+  const b = await req.json().catch(() => ({}));
+  if (!(await totpOk(env, await cfg(env, "admin_totp"), b.code, "admin_totp_last"))) fail(401, "bad_code");
+  return new Response(JSON.stringify({ ok: true }), { status: 200, headers: new Headers([
+    ["content-type", "application/json"], ["cache-control", "no-store"],
+    ["set-cookie", await sessionCookie(env)], ["set-cookie", `sa_pre=; Max-Age=0; ${COOKIE}`]]) });
+}
+
 async function adminAuth(req, env) {
-  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("sa_admin="));
-  if (!c) fail(401, "login");
-  const [exp, sig] = c.slice(9).split(".");
-  const key = await cfg(env, "admin_key");
-  if (!key || !exp || !sig || Number(exp) < now() || !safeEq(await hmac(key, "admin." + exp), sig)) fail(401, "login");
+  if (!(await checkSigned(env, "admin", cookieVal(req, "sa_admin")))) fail(401, "login");
 }
 
 async function adminApi(p, req, env, url) {
@@ -507,18 +584,50 @@ async function adminApi(p, req, env, url) {
     return json({ installs: rows });
   }
   if (p === "/admin/api/password" && req.method === "POST") {
-    // change the admin password; signs out every other admin session (new cookie key)
+    // change the admin password: needs the current password (and an authenticator code when 2FA is on);
+    // signs out every other admin session (new cookie key)
+    await limit(env, "adminpw:" + ip(req), 5, 900);
     const b = await req.json().catch(() => ({}));
     const pw = typeof b.password === "string" ? b.password : "";
-    if (pw.length < 12) fail(400, "too_short");
-    const salt = randomHex(16);
-    const key = randomHex(32), exp = now() + 7 * DAY;
+    if (pw.length < 12 || pw.length > 200) fail(400, "too_short");
+    if (await cfg(env, "admin_pw") && !(await checkPassword(env, b.current))) fail(403, "bad_password");
+    const secret = await cfg(env, "admin_totp");
+    if (secret && !(await totpOk(env, secret, b.code, "admin_totp_last"))) fail(403, "bad_code");
     await env.DB.batch([
-      env.DB.prepare("UPDATE config SET v=? WHERE k='admin_pw'").bind(salt + ":" + await sha256(salt + pw)),
-      env.DB.prepare("UPDATE config SET v=? WHERE k='admin_key'").bind(key),
+      env.DB.prepare("INSERT INTO config (k, v) VALUES ('admin_pw', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(await hashPassword(pw)),
+      env.DB.prepare("UPDATE config SET v=? WHERE k='admin_key'").bind(randomHex(32)),
     ]);
-    const cookie = exp + "." + await hmac(key, "admin." + exp);
-    return json({ ok: true }, 200, { "set-cookie": `sa_admin=${cookie}; Path=/admin; Max-Age=${7 * DAY}; HttpOnly; Secure; SameSite=Strict` });
+    return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env) });
+  }
+  if (p === "/admin/api/totp") {
+    const secret = await cfg(env, "admin_totp");
+    if (req.method === "GET") return json({ enabled: !!secret });
+    const b = await req.json().catch(() => ({}));
+    await limit(env, "admintotp:" + ip(req), 10, 900);
+    if (b.action === "setup") {
+      if (secret) fail(409, "already_on");
+      const s32 = b32enc(crypto.getRandomValues(new Uint8Array(20)));
+      await env.DB.prepare("INSERT INTO config (k, v) VALUES ('admin_totp_pending', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(s32).run();
+      const uri = `otpauth://totp/${encodeURIComponent("Swift Akuru Admin")}?secret=${s32}&issuer=${encodeURIComponent("Swift Akuru")}&algorithm=SHA1&digits=6&period=30`;
+      const q = qrcode(0, "M"); q.addData(uri); q.make();
+      return json({ secret: s32.match(/.{1,4}/g).join(" "), uri, qr: q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }) });
+    }
+    if (b.action === "enable") {
+      const pending = await cfg(env, "admin_totp_pending");
+      if (!pending || !(await totpOk(env, pending, b.code, null))) fail(403, "bad_code");
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO config (k, v) VALUES ('admin_totp', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(pending),
+        env.DB.prepare("DELETE FROM config WHERE k IN ('admin_totp_pending', 'admin_totp_last')"),
+        env.DB.prepare("UPDATE config SET v=? WHERE k='admin_key'").bind(randomHex(32)),   // every other session must sign in again with a code
+      ]);
+      return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env) });
+    }
+    if (b.action === "disable") {
+      if (!secret || !(await totpOk(env, secret, b.code, "admin_totp_last"))) fail(403, "bad_code");
+      await env.DB.prepare("DELETE FROM config WHERE k IN ('admin_totp', 'admin_totp_last')").run();
+      return json({ ok: true });
+    }
+    fail(400, "bad_action");
   }
   if (p === "/admin/api/testers") {
     // phone numbers allowed to use the fixed test OTP

@@ -28,13 +28,32 @@ th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26p
 .tw{overflow:auto}.pill{padding:2px 8px;border-radius:20px;font-size:11.5px;background:var(--line)}.pill.p{background:var(--acc)}
 .ok{color:var(--ok)}.mute{color:var(--mute)}input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
 #login{max-width:360px;margin:12vh auto;text-align:center}.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;background:#fff;color:#1f1f1f;font-weight:600;text-decoration:none;font-size:15px}.or{display:flex;align-items:center;gap:10px;margin:16px 0 0;color:#8a86a0;font-size:12px}.or:before,.or:after{content:"";flex:1;height:1px;background:#2e2e38}#login .card{padding:28px}#login input{width:100%;margin:14px 0}
+.pwrow{position:relative;margin-top:14px}.pwrow input{width:100%;box-sizing:border-box;margin:0;padding-right:44px}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px 8px;cursor:pointer}.warn{color:#fcd34d;font-size:12.5px;margin:6px 0 0}#code{width:100%;box-sizing:border-box;margin:10px 0}.qr svg{width:200px;height:200px;background:#fff;border-radius:12px;padding:6px}
 .note{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#fcd34d;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}
 </style></head><body>
 <div id="login" hidden><div class="logo" style="margin:0 auto 12px;width:54px;height:54px;font-size:28px">අ</div><div class="card">
 <h1 style="margin:0">Swift Akuru Admin</h1><p class="mute">Owner only</p>
+<div id="s1">
 <a class="gbtn" href="/auth/google/start?admin=1"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Continue with Google</a>
 <div class="or"><span>or password</span></div>
-<input id="pw" type="password" placeholder="Admin password" autocomplete="current-password"><button class="primary" style="width:100%" onclick="login()">Sign in</button>
+<form id="pwf" autocomplete="on" onsubmit="login();return false">
+<input type="text" name="username" value="admin" autocomplete="username" hidden>
+<div class="pwrow"><input id="pw" type="password" placeholder="Admin password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required><button type="button" class="eye" onclick="peek()" aria-label="Show password">👁</button></div>
+<p id="caps" class="warn" hidden>⚠ Caps Lock is on</p>
+<button class="primary" style="width:100%;margin-top:10px" type="submit">Sign in</button></form>
+</div>
+<div id="s2" hidden>
+<p style="margin:14px 0 4px">🔐 Enter the 6-digit code from <b>Google Authenticator</b></p>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" style="text-align:center;font-size:22px;letter-spacing:6px">
+<button class="primary" style="width:100%" onclick="sendCode()">Verify</button>
+<button style="width:100%;margin-top:8px" onclick="restart()">Cancel</button>
+</div>
+<div id="s3" hidden>
+<p style="font-size:30px;margin:14px 0 0">⛔</p><h2 style="margin:6px 0">Not an admin account</h2>
+<p class="mute" id="who"></p>
+<a class="gbtn" href="/auth/google/start?admin=1"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Use another Google account</a>
+<button style="width:100%;margin-top:8px" onclick="restart()">Back</button>
+</div>
 <p id="err" style="color:#f87171"></p></div></div>
 <div id="app" hidden>
 <header><div class="logo">අ</div><h1>Swift Akuru · Admin</h1><span class="sp"></span><span class="mute" id="upd"></span><button onclick="load()">Refresh</button><button onclick="logout()">Sign out</button></header>
@@ -65,8 +84,13 @@ th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26p
    <button onclick="saveAI()">Save</button></div></div>
  <div class="card"><h2>Chat testers (test OTP)</h2><p class="mute" style="font-size:13px;margin-top:0">Only these numbers can sign in with the test code <b id="tcode"></b>. Everyone else needs a real SMS code.</p>
   <div id="testers"></div><div style="display:flex;gap:8px;margin-top:10px"><input id="tph" placeholder="+94771234567" style="flex:1"><button onclick="tester('POST')">Add</button></div></div>
- <div class="card"><h2>Admin password</h2><p class="mute" style="font-size:13px;margin-top:0">At least 12 characters. Changing it signs out every other admin session.</p>
-  <input id="npw" type="password" placeholder="New password" style="width:100%" autocomplete="new-password"><button class="primary" style="margin-top:10px" onclick="chpw()">Change password</button><p id="pwmsg" class="mute"></p></div>
+ <div class="card"><h2>Google Authenticator (2-step)</h2><div id="totp"></div></div>
+ <div class="card"><h2>Admin password</h2><p class="mute" style="font-size:13px;margin-top:0">At least 12 characters. Needs your current password (and an authenticator code when 2-step is on). Changing it signs out every other admin session.</p>
+  <form onsubmit="chpw();return false" style="display:grid;gap:8px"><input type="text" name="username" value="admin" autocomplete="username" hidden>
+  <input id="opw" type="password" placeholder="Current password" autocomplete="current-password" maxlength="200">
+  <input id="npw" type="password" placeholder="New password (12+ characters)" autocomplete="new-password" minlength="12" maxlength="200">
+  <input id="pcode" inputmode="numeric" maxlength="6" placeholder="Authenticator code" autocomplete="one-time-code" hidden>
+  <button class="primary" type="submit">Change password</button></form><p id="pwmsg" class="mute"></p></div>
 </div>
 <p class="mute" style="font-size:12px;margin-top:16px">Only app version, device model, iOS version, language and keyboard on/off are collected — never anything a user types.</p>
 </main></div>
@@ -77,10 +101,23 @@ const date=t=>t?new Date(t*1e3).toLocaleDateString():'—';
 let cur='u';
 async function api(p,o){const r=await fetch('/admin/api/'+p,o);if(r.status===401){show(false);throw 0}return r.json()}
 function show(ok){$('login').hidden=ok;$('app').hidden=!ok}
-async function login(){$('err').textContent='';const r=await fetch('/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('pw').value})});
- if(r.ok){show(true);load()}else $('err').textContent=r.status===429?'Too many attempts — wait 15 min':'Wrong password'}
-{const q=new URLSearchParams(location.search),e=q.get('error');if(e){$('err').textContent=e==='not_admin'?(q.get('email')||'This account')+' is not an admin account':e==='cancelled'?'Sign-in cancelled':'Google sign-in failed — try again';history.replaceState(null,'','/admin')}}
-$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+function step(n){['s1','s2','s3'].forEach((id,i)=>$(id).hidden=i!==n-1);if(n===2)setTimeout(()=>$('code').focus(),50)}
+function restart(){$('err').textContent='';step(1)}
+function peek(){const i=$('pw');i.type=i.type==='password'?'text':'password'}
+['keydown','keyup'].forEach(ev=>$('pw').addEventListener(ev,e=>{if(e.getModifierState)$('caps').hidden=!e.getModifierState('CapsLock')}));
+async function login(){$('err').textContent='';const pw=$('pw').value;$('pw').value='';$('pw').type='password';
+ const r=await fetch('/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw})});
+ if(r.ok){const d=await r.json();if(d.totp)step(2);else{show(true);load()}}
+ else $('err').textContent=r.status===429?'Too many attempts — wait 15 minutes':'Wrong password'}
+async function sendCode(){$('err').textContent='';const r=await fetch('/admin/code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:$('code').value})});$('code').value='';
+ if(r.ok){history.replaceState(null,'','/admin');show(true);load()}else if(r.status===401&&(await r.json().catch(()=>({}))).error==='login'){$('err').textContent='Took too long — sign in again';step(1)}
+ else $('err').textContent=r.status===429?'Too many attempts — wait 15 minutes':'Wrong code'}
+$('code').addEventListener('input',e=>{if(e.target.value.replace(/\D/g,'').length===6)sendCode()});
+{const q=new URLSearchParams(location.search),e=q.get('error');
+ if(q.get('step')==='code')step(2);
+ if(e==='not_admin'){$('who').textContent=(q.get('email')||'This Google account')+' can\'t open this dashboard.';step(3)}
+ else if(e)$('err').textContent=e==='cancelled'?'Sign-in cancelled':e==='expired'?'Sign-in took too long — try again':'Google sign-in failed — try again';
+ if(e)history.replaceState(null,'','/admin')}
 async function logout(){await fetch('/admin/logout',{method:'POST'});show(false)}
 function bars(el,rows,label=k=>k||'—'){const m=Math.max(1,...rows.map(r=>r.c));$(el).innerHTML=rows.length?rows.map(r=>`<div class="r"><span>${esc(label(r.k))}</span><span class="t"><i style="width:${r.c/m*100}%"></i></span><span class="mute">${r.c}</span></div>`).join(''):'<p class="mute">No data yet</p>'}
 async function load(){
@@ -96,7 +133,7 @@ async function load(){
  $('dax').innerHTML=`<span>${days[0]}</span><span>${days[29]}</span>`;
  bars('versions',s.versions);bars('ios',s.ios,k=>k?'iOS '+k:'—');bars('models',s.models);bars('sources',s.sources);
  $('upd').textContent='Updated '+new Date().toLocaleTimeString();
- tab(cur);testers();ai()}
+ tab(cur);testers();ai();totp()}
 async function users(){const d=await api('users?q='+encodeURIComponent($('q').value));
  $('tbl').innerHTML=d.users.length?`<table><tr><th>User</th><th>Email</th><th>Plan</th><th>Joined</th><th>Last seen</th><th>Version</th><th>Device</th><th>Devices</th><th></th></tr>${d.users.map(u=>`<tr>
  <td>${u.picture?`<img src="${esc(u.picture)}" referrerpolicy="no-referrer">`:''}${esc(u.name)}</td><td>${esc(u.email)}</td>
@@ -113,8 +150,22 @@ async function saveAI(){let lim;try{lim=JSON.parse($('klim').value)}catch{alert(
 async function testers(){const d=await api('testers');$('tcode').textContent=d.code||'(off)';
  $('testers').innerHTML=d.testers.length?d.testers.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(p)}</span><button onclick="tester('DELETE','${esc(p)}')">Remove</button></div>`).join(''):'<p class="mute">No testers — the test code works for nobody.</p>'}
 async function tester(m,p){await api('testers',{method:m,headers:{'content-type':'application/json'},body:JSON.stringify({phone:p||$('tph').value})});$('tph').value='';testers()}
-async function chpw(){const r=await fetch('/admin/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('npw').value})});
- $('pwmsg').textContent=r.ok?'✓ Password changed':(r.status===400?'Use at least 12 characters':'Failed');$('npw').value=''}
+async function chpw(){const r=await fetch('/admin/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({current:$('opw').value,password:$('npw').value,code:$('pcode').value})});
+ const e=(await r.json().catch(()=>({}))).error;
+ $('pwmsg').textContent=r.ok?'✓ Password changed':e==='too_short'?'Use at least 12 characters':e==='bad_password'?'Current password is wrong':e==='bad_code'?'Wrong authenticator code':r.status===429?'Too many attempts — wait 15 minutes':'Failed';
+ $('opw').value='';$('npw').value='';$('pcode').value=''}
+async function totp(){const d=await api('totp');$('pcode').hidden=!d.enabled;
+ $('totp').innerHTML=d.enabled?`<p><span class="ok">● On</span> — every sign-in (Google or password) needs a code from Google Authenticator.</p>
+  <div style="display:flex;gap:8px"><input id="tdc" inputmode="numeric" maxlength="6" placeholder="Code to turn off" style="flex:1"><button onclick="totpOff()">Turn off</button></div><p id="tmsg" class="mute"></p>`
+ :`<p class="mute" style="font-size:13px;margin-top:0">Adds a second step: after Google or the password you also type a 6-digit code from the Google Authenticator app on your phone.</p><button class="primary" onclick="totpSetup()">Set up Google Authenticator</button><div id="tset"></div>`}
+async function totpSetup(){const d=await api('totp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'setup'})});
+ $('tset').innerHTML=`<ol style="font-size:13.5px;padding-left:18px"><li>Install <b>Google Authenticator</b> and tap <b>+</b> → <b>Scan a QR code</b>.</li><li>Scan this code (on this phone: <a href="${esc(d.uri)}">open in Authenticator</a>, or type the key).</li><li>Type the 6-digit code it shows.</li></ol>
+  <div class="qr" style="text-align:center">${d.qr}</div><p style="text-align:center;font-family:monospace;font-size:14px">${esc(d.secret)}</p>
+  <div style="display:flex;gap:8px"><input id="tec" inputmode="numeric" maxlength="6" placeholder="123456" style="flex:1"><button class="primary" onclick="totpOn()">Turn on</button></div><p id="tmsg" class="mute"></p>`}
+async function totpOn(){const r=await fetch('/admin/api/totp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'enable',code:$('tec').value})});
+ if(r.ok)totp();else $('tmsg').textContent='Wrong code — check the phone\'s time is automatic and try the newest code'}
+async function totpOff(){if(!confirm('Turn off 2-step sign-in?'))return;const r=await fetch('/admin/api/totp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'disable',code:$('tdc').value})});
+ if(r.ok)totp();else $('tmsg').textContent='Wrong code'}
 function tab(t){cur=t;$('tu').classList.toggle('on',t==='u');$('ti').classList.toggle('on',t==='i');$('q').hidden=t!=='u';t==='u'?users():installs()}
 async function plan(id,p){await api('plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,plan:p})});users()}
 api('stats').then(()=>load()).catch(()=>{});
