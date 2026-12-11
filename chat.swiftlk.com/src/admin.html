@@ -27,11 +27,13 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left
 th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26px;border-radius:50%;vertical-align:middle;margin-right:8px}
 .tw{overflow:auto}.pill{padding:2px 8px;border-radius:20px;font-size:11.5px;background:var(--line)}.pill.p{background:var(--acc)}
 .ok{color:var(--ok)}.mute{color:var(--mute)}input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
-#login{max-width:360px;margin:12vh auto;text-align:center}#login .card{padding:28px}#login input{width:100%;margin:14px 0}
+#login{max-width:360px;margin:12vh auto;text-align:center}.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin-top:14px;padding:12px;border-radius:12px;background:#fff;color:#1f1f1f;font-weight:600;text-decoration:none;font-size:15px}.or{display:flex;align-items:center;gap:10px;margin:16px 0 0;color:#8a86a0;font-size:12px}.or:before,.or:after{content:"";flex:1;height:1px;background:#2e2e38}#login .card{padding:28px}#login input{width:100%;margin:14px 0}
 .note{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#fcd34d;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}
 </style></head><body>
 <div id="login" hidden><div class="logo" style="margin:0 auto 12px;width:54px;height:54px;font-size:28px">අ</div><div class="card">
 <h1 style="margin:0">Swift Akuru Admin</h1><p class="mute">Owner only</p>
+<a class="gbtn" href="/auth/google/start?admin=1"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Continue with Google</a>
+<div class="or"><span>or password</span></div>
 <input id="pw" type="password" placeholder="Admin password" autocomplete="current-password"><button class="primary" style="width:100%" onclick="login()">Sign in</button>
 <p id="err" style="color:#f87171"></p></div></div>
 <div id="app" hidden>
@@ -77,6 +79,7 @@ async function api(p,o){const r=await fetch('/admin/api/'+p,o);if(r.status===401
 function show(ok){$('login').hidden=ok;$('app').hidden=!ok}
 async function login(){$('err').textContent='';const r=await fetch('/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:$('pw').value})});
  if(r.ok){show(true);load()}else $('err').textContent=r.status===429?'Too many attempts — wait 15 min':'Wrong password'}
+{const q=new URLSearchParams(location.search),e=q.get('error');if(e){$('err').textContent=e==='not_admin'?(q.get('email')||'This account')+' is not an admin account':e==='cancelled'?'Sign-in cancelled':'Google sign-in failed — try again';history.replaceState(null,'','/admin')}}
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 async function logout(){await fetch('/admin/logout',{method:'POST'});show(false)}
 function bars(el,rows,label=k=>k||'—'){const m=Math.max(1,...rows.map(r=>r.c));$(el).innerHTML=rows.length?rows.map(r=>`<div class="r"><span>${esc(label(r.k))}</span><span class="t"><i style="width:${r.c/m*100}%"></i></span><span class="mute">${r.c}</span></div>`).join(''):'<p class="mute">No data yet</p>'}

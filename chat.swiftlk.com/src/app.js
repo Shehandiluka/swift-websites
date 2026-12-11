@@ -280,7 +280,8 @@ async function googleStart(req, env, url) {
   if (!g) return appRedirect({ error: "google_not_configured" });
   const state = randomHex(16), verifier = randomHex(32);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", enc.encode(verifier)));
-  const install = clean(url.searchParams.get("install"), 40);
+  // ?admin=1 → the admin dashboard's "Continue with Google"; marked in the state row, no app account is created
+  const install = url.searchParams.get("admin") === "1" ? ADMIN_MARK : clean(url.searchParams.get("install"), 40);
   await env.DB.prepare("INSERT INTO oauth_states (state, verifier, install_id, created_at) VALUES (?, ?, ?, ?)").bind(state, verifier, install, now()).run();
   const q = new URLSearchParams({ client_id: g.id, redirect_uri: callbackURL(url), response_type: "code", scope: "openid email profile",
     state, code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account" });
@@ -293,21 +294,24 @@ function appRedirect(params) {
 
 async function googleCallback(req, env, url) {
   const state = url.searchParams.get("state") || "", code = url.searchParams.get("code");
-  if (url.searchParams.get("error")) return appRedirect({ error: "cancelled" });
   const st = await env.DB.prepare("SELECT * FROM oauth_states WHERE state=?").bind(state).first();
   await env.DB.prepare("DELETE FROM oauth_states WHERE state=? OR created_at < ?").bind(state, now() - 900).run();
-  if (!st || !code || now() - st.created_at > 900) return appRedirect({ error: "expired" });
+  const isAdmin = st?.install_id === ADMIN_MARK;
+  const back = isAdmin ? (p => adminRedirect(p)) : appRedirect;
+  if (url.searchParams.get("error")) return back({ error: "cancelled" });
+  if (!st || !code || now() - st.created_at > 900) return back({ error: "expired" });
   const g = await googleClient(env);
-  if (!g) return appRedirect({ error: "google_not_configured" });
+  if (!g) return back({ error: "google_not_configured" });
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: callbackURL(url), grant_type: "authorization_code", code_verifier: st.verifier }),
   });
   const tok = await r.json().catch(() => ({}));
-  if (!r.ok || !tok.id_token) return appRedirect({ error: "google_failed" });
+  if (!r.ok || !tok.id_token) return back({ error: "google_failed" });
   // id_token came straight from Google's token endpoint over TLS: its claims can be trusted; still check audience/issuer/expiry.
   const claims = JSON.parse(atob(tok.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-  if (claims.aud !== g.id || !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) || claims.exp < now()) return appRedirect({ error: "google_failed" });
+  if (claims.aud !== g.id || !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) || claims.exp < now()) return back({ error: "google_failed" });
+  if (isAdmin) return await adminGoogle(req, env, claims);
   const n = now();
   let a = await env.DB.prepare("SELECT * FROM app_accounts WHERE provider='google' AND sub=?").bind(String(claims.sub)).first();
   if (!a) {
@@ -417,6 +421,24 @@ async function backupGet(req, env, url) {
 }
 
 // ---------------------------------------------------------------- admin
+const ADMIN_MARK = "!admin";
+const DEFAULT_ADMINS = "shehandilukas@gmail.com";
+function adminRedirect(params) {
+  return new Response(null, { status: 302, headers: { location: "/admin?" + new URLSearchParams(params), "cache-control": "no-store" } });
+}
+async function adminCookie(env) {
+  const key = await cfgOrCreate(env, "admin_key", () => randomHex(32));
+  const exp = now() + 7 * DAY;
+  return `sa_admin=${exp}.${await hmac(key, "admin." + exp)}; Path=/admin; Max-Age=${7 * DAY}; HttpOnly; Secure; SameSite=Strict`;
+}
+/** Google sign-in for the dashboard: only verified addresses on the admin list (config "admin_emails", comma separated). */
+async function adminGoogle(req, env, claims) {
+  await limit(env, "adminlogin:" + ip(req), 8, 900);
+  const allowed = ((await cfg(env, "admin_emails")) || DEFAULT_ADMINS).split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
+  const email = String(claims.email || "").toLowerCase();
+  if (claims.email_verified !== true || !allowed.includes(email)) return adminRedirect({ error: "not_admin", email });
+  return new Response(null, { status: 302, headers: { location: "/admin", "cache-control": "no-store", "set-cookie": await adminCookie(env) } });
+}
 async function adminLogin(req, env) {
   await limit(env, "adminlogin:" + ip(req), 8, 900);
   await limit(env, "adminlogin:all", 40, 3600);          // also slows down attacks spread over many IPs
