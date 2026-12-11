@@ -381,11 +381,13 @@ async function gifsRoute(req, env, url) {
   const q = (clean(url.searchParams.get("q"), 60) || "").trim();
   const pos = clean(url.searchParams.get("pos"), 40) || "";
   const locale = /^[a-z]{2}(_[A-Z]{2})?$/.test(url.searchParams.get("locale") || "") ? url.searchParams.get("locale") : "en_US";
-  const qs = new URLSearchParams({ key, client_key: "swiftakuru", limit: "30", media_filter: "tinygif,gif,nanogif", contentfilter: "high", locale, country: "LK" });
+  const sticker = url.searchParams.get("kind") === "sticker";   // stickers: transparent images (KLIPY's Tenor-style searchfilter)
+  const qs = new URLSearchParams({ key, client_key: "swiftakuru", limit: "30", media_filter: sticker ? "tinygif_transparent,gif_transparent,webp_transparent,tinygif,gif" : "tinygif,gif,nanogif", contentfilter: "high", locale, country: "LK" });
+  if (sticker) qs.set("searchfilter", "sticker");
   if (pos) qs.set("pos", pos);
   if (q) qs.set("q", q);
   const api = `https://api.klipy.com/v2/${q ? "search" : "featured"}?${qs}`;
-  const cacheKey = new Request(`https://gif-cache.swiftakuru/${q ? "s" : "f"}?q=${encodeURIComponent(q.toLowerCase())}&pos=${encodeURIComponent(pos)}&l=${locale}`);
+  const cacheKey = new Request(`https://gif-cache.swiftakuru/${sticker ? "st" : ""}${q ? "s" : "f"}?q=${encodeURIComponent(q.toLowerCase())}&pos=${encodeURIComponent(pos)}&l=${locale}`);
   const cache = caches.default;
   let hit = await cache.match(cacheKey);
   if (hit) return new Response(hit.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
@@ -393,9 +395,10 @@ async function gifsRoute(req, env, url) {
   if (!r.ok) { console.log("gif_status", r.status); fail(502, r.status === 403 || r.status === 400 ? "gifs_not_configured" : "gifs_failed"); }
   const j = await r.json();
   const items = (j.results || []).map(x => {
-    const m = x.media_formats || {}, t = m.tinygif || m.nanogif || m.gif;
+    const m = x.media_formats || {};
+    const t = sticker ? (m.tinygif_transparent || m.gif_transparent || m.tinygif || m.gif) : (m.tinygif || m.nanogif || m.gif);
     if (!t) return null;
-    return { id: x.id, preview: (m.nanogif || t).url, gif: t.url, full: (m.gif || t).url, w: t.dims?.[0] || 0, h: t.dims?.[1] || 0, title: (x.content_description || "").slice(0, 80) };
+    return { id: x.id, preview: (sticker ? t : (m.nanogif || t)).url, gif: t.url, full: (sticker ? (m.gif_transparent || t) : (m.gif || t)).url, w: t.dims?.[0] || 0, h: t.dims?.[1] || 0, title: (x.content_description || "").slice(0, 80) };
   }).filter(Boolean);
   const body = JSON.stringify({ items, next: j.next || "" });
   await cache.put(cacheKey, new Response(body, { headers: { "cache-control": "public, max-age=3600" } }));
