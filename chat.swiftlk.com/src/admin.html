@@ -84,6 +84,13 @@ th{color:var(--mute);font-weight:600;font-size:12px}td img{width:26px;height:26p
    <button onclick="saveAI()">Save</button></div></div>
  <div class="card"><h2>Chat testers (test OTP)</h2><p class="mute" style="font-size:13px;margin-top:0">Only these numbers can sign in with the test code <b id="tcode"></b>. Everyone else needs a real SMS code.</p>
   <div id="testers"></div><div style="display:flex;gap:8px;margin-top:10px"><input id="tph" placeholder="+94771234567" style="flex:1"><button onclick="tester('POST')">Add</button></div></div>
+ <div class="card"><h2>📰 News notifications</h2><div id="news"></div>
+  <details style="margin-top:12px"><summary style="cursor:pointer">Firebase keys</summary>
+   <p class="mute" style="font-size:13px">1) <b>google-services.json</b> (public app settings) — paste the whole file. 2) <b>Service account key</b> (secret, Firebase → Project settings → Service accounts → Generate new private key) — paste the whole JSON. Stored on the server only; never shown again.</p>
+   <textarea id="gsj" rows="4" placeholder="google-services.json" style="width:100%;box-sizing:border-box"></textarea>
+   <textarea id="saj" rows="4" placeholder="service account key JSON" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea>
+   <button class="primary" style="margin-top:8px" onclick="saveFcm()">Save Firebase keys</button><p id="fcmmsg" class="mute"></p>
+  </details></div>
  <div class="card"><h2>Google Authenticator (2-step)</h2><div id="totp"></div></div>
  <div class="card"><h2>Admin password</h2><p class="mute" style="font-size:13px;margin-top:0">At least 12 characters. Needs your current password (and an authenticator code when 2-step is on). Changing it signs out every other admin session.</p>
   <form onsubmit="chpw();return false" style="display:grid;gap:8px"><input type="text" name="username" value="admin" autocomplete="username" hidden>
@@ -133,7 +140,7 @@ async function load(){
  $('dax').innerHTML=`<span>${days[0]}</span><span>${days[29]}</span>`;
  bars('versions',s.versions);bars('ios',s.ios,k=>k?'iOS '+k:'—');bars('models',s.models);bars('sources',s.sources);
  $('upd').textContent='Updated '+new Date().toLocaleTimeString();
- tab(cur);testers();ai();totp()}
+ tab(cur);testers();ai();totp();news()}
 async function users(){const d=await api('users?q='+encodeURIComponent($('q').value));
  $('tbl').innerHTML=d.users.length?`<table><tr><th>User</th><th>Email</th><th>Plan</th><th>Joined</th><th>Last seen</th><th>Version</th><th>Device</th><th>Devices</th><th></th></tr>${d.users.map(u=>`<tr>
  <td>${u.picture?`<img src="${esc(u.picture)}" referrerpolicy="no-referrer">`:''}${esc(u.name)}</td><td>${esc(u.email)}</td>
@@ -154,6 +161,16 @@ async function chpw(){const r=await fetch('/admin/api/password',{method:'POST',h
  const e=(await r.json().catch(()=>({}))).error;
  $('pwmsg').textContent=r.ok?'✓ Password changed':e==='too_short'?'Use at least 12 characters':e==='bad_password'?'Current password is wrong':e==='bad_code'?'Wrong authenticator code':r.status===429?'Too many attempts — wait 15 minutes':'Failed';
  $('opw').value='';$('npw').value='';$('pcode').value=''}
+async function news(){const d=await api('news');const ago=t=>t?Math.round((Date.now()/1000-t)/60)+' min ago':'—';
+ $('news').innerHTML=`<p>${d.fcm?'<span class="ok">● Sending on</span>':'<span style="color:#f87171">● Firebase key not set — nothing is sent yet</span>'}</p>
+ <table style="width:100%;font-size:13px;border-collapse:collapse">${d.feeds.map(f=>`<tr><td>${f.ok?'✅':f.at?'⚠️':'⏳'} ${esc(f.name)}</td><td class="mute">${f.lang}</td><td class="mute">${f.ok?f.items+' items':esc(f.error||'not read yet')}</td><td class="mute">${ago(f.at)}</td></tr>`).join('')}</table>
+ <p class="mute" style="font-size:13px;margin-top:10px">Last 24 h: ${d.counts.map(c=>`${c.lang} ${c.tier} ${c.n}`).join(' · ')||'—'}</p>
+ <p style="margin:10px 0 4px;font-weight:600">Sent</p>${d.sends.map(x=>`<div style="font-size:13px">${x.ok?'✓':'✗'} <b>${x.tier}</b> ${x.lang} — ${esc(x.title)} <span class="mute">${ago(x.at)}</span></div>`).join('')||'<p class="mute">Nothing yet</p>'}
+ <div style="display:flex;gap:8px;margin-top:10px"><button onclick="newsTest('si')">Test (සිංහල)</button><button onclick="newsTest('en')">Test (English)</button></div><p id="ntmsg" class="mute"></p>`}
+async function newsTest(lang){const r=await api('news/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lang})});$('ntmsg').textContent=r.ok?'✓ Sent to every phone that has news on ('+lang+')':'✗ Not sent — check the Firebase key'}
+async function saveFcm(){const body={};if($('gsj').value.trim())body.googleServices=$('gsj').value;if($('saj').value.trim())body.serviceAccount=$('saj').value;
+ const r=await fetch('/admin/api/fcm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));
+ $('fcmmsg').textContent=r.ok?`✓ Saved — app settings: ${d.app?'yes':'no'}, service account: ${d.serviceAccount?'yes':'no'}`:'✗ '+(d.error||'failed');$('saj').value='';$('gsj').value='';news()}
 async function totp(){const d=await api('totp');$('pcode').hidden=!d.enabled;
  $('totp').innerHTML=d.enabled?`<p><span class="ok">● On</span> — every sign-in (Google or password) needs a code from Google Authenticator.</p>
   <div style="display:flex;gap:8px"><input id="tdc" inputmode="numeric" maxlength="6" placeholder="Code to turn off" style="flex:1"><button onclick="totpOff()">Turn off</button></div><p id="tmsg" class="mute"></p>`

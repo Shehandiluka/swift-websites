@@ -6,6 +6,7 @@ import { ADMIN_HTML } from "./admin.html.js";
 import { PRIVACY_HTML } from "./privacy.html.js";
 import { DELETE_HTML } from "./delete.html.js";
 import qrcode from "qrcode-generator";
+import { newsList, newsAdmin, newsTest } from "./news.js";
 
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -58,6 +59,9 @@ export async function appRoute(req, env, url) {
     if (p === "/v1/app/voice" && M === "POST") return await voiceRoute(req, env);
     if (p === "/v1/app/ai" && M === "POST") return await aiRoute(req, env);
     if (p === "/v1/app/gifs" && M === "GET") return await gifsRoute(req, env, url);
+    if (p === "/v1/app/news" && M === "GET") return json({ items: await newsList(env, url) }, 200, { "cache-control": "public, max-age=120" });
+    // Firebase options for the phone (public values from google-services.json), so the app needs no rebuild
+    if (p === "/v1/app/news/config" && M === "GET") { const c = await cfg(env, "fcm_app"); return json(c ? JSON.parse(c) : { enabled: false }, 200, { "cache-control": "public, max-age=600" }); }
     if (p === "/v1/app/backup" && M === "PUT") return await backupPut(req, env);
     if (p === "/v1/app/backup" && M === "GET") return await backupGet(req, env, url);
     if (p === "/v1/app/backup" && M === "DELETE") { const a = await account(req, env); await env.MEDIA.delete(`backup/${a.id}/words.json`); return json({ ok: true }); }
@@ -632,6 +636,27 @@ async function adminApi(p, req, env, url) {
       return json({ ok: true });
     }
     fail(400, "bad_action");
+  }
+  if (p === "/admin/api/news" && req.method === "GET") return json(await newsAdmin(env));
+  if (p === "/admin/api/news/test" && req.method === "POST") { const b = await req.json().catch(() => ({})); return json({ ok: await newsTest(env, b.lang) }); }
+  if (p === "/admin/api/fcm" && req.method === "POST") {
+    // Firebase: service-account key (secret, server only) and the app's public options (google-services.json)
+    const b = await req.json().catch(() => ({}));
+    if (b.serviceAccount) {
+      let sa; try { sa = JSON.parse(b.serviceAccount); } catch { fail(400, "bad_json"); }
+      if (!sa.private_key || !sa.client_email || !sa.project_id) fail(400, "not_service_account");
+      await env.DB.prepare("INSERT INTO config (k, v) VALUES ('fcm_sa', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ project_id: sa.project_id, client_email: sa.client_email, private_key: sa.private_key, token_uri: sa.token_uri })).run();
+      await env.DB.prepare("DELETE FROM config WHERE k='fcm_token'").run();
+    }
+    if (b.googleServices) {
+      let g; try { g = JSON.parse(b.googleServices); } catch { fail(400, "bad_json"); }
+      const client = (g.client || []).find(c => c.client_info?.android_client_info?.package_name === "lk.swift.akuru") || (g.client || [])[0];
+      if (!client) fail(400, "no_android_app");
+      const opts = { enabled: true, projectId: g.project_info.project_id, senderId: g.project_info.project_number, appId: client.client_info.mobilesdk_app_id, apiKey: client.api_key?.[0]?.current_key };
+      if (!opts.appId || !opts.apiKey) fail(400, "incomplete");
+      await env.DB.prepare("INSERT INTO config (k, v) VALUES ('fcm_app', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify(opts)).run();
+    }
+    return json({ ok: true, serviceAccount: !!(await cfg(env, "fcm_sa")), app: !!(await cfg(env, "fcm_app")) });
   }
   if (p === "/admin/api/testers") {
     // phone numbers allowed to use the fixed test OTP

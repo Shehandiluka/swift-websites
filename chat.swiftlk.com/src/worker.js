@@ -18,9 +18,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 import { isAppRoute, appRoute } from "./app.js";
+import { newsCron } from "./news.js";
 import { LANDING_HTML, LOGO_B64 } from "./landing.html.js";
 
 export default {
+  // every 5 minutes: read a few news feeds, find stories several outlets report, push them (see news.js)
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(newsCron(env, new Date(event.scheduledTime)).catch(e => console.log("news_cron_failed", e && e.message)));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
