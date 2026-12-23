@@ -45,7 +45,7 @@ async function limit(env, key, max, win) {
 }
 const ip = req => req.headers.get("cf-connecting-ip") || "unknown";
 
-export function isAppRoute(p) { return p === "/privacy" || p === "/delete-account" || p.startsWith("/v1/app/") || p.startsWith("/auth/google") || p === "/admin" || p.startsWith("/admin/"); }
+export function isAppRoute(p) { return p === "/privacy" || p === "/delete-account" || p.startsWith("/v1/app/") || p.startsWith("/auth/google") || p === "/auth/apple" || p === "/admin" || p.startsWith("/admin/"); }
 
 export async function appRoute(req, env, url) {
   try {
@@ -67,6 +67,7 @@ export async function appRoute(req, env, url) {
     if (p === "/v1/app/backup" && M === "DELETE") { const a = await account(req, env); await env.MEDIA.delete(`backup/${a.id}/words.json`); return json({ ok: true }); }
     if (p === "/v1/app/config" && M === "GET") return json({ googleSignIn: !!(await googleClient(env)) });
     if (p === "/auth/google/start" && M === "GET") return await googleStart(req, env, url);
+    if (p === "/auth/apple" && M === "POST") return await appleSignIn(req, env);
     if (p === "/auth/google/callback" && M === "GET") return await googleCallback(req, env, url);
     if (p === "/v1/app/me" && M === "GET") { const a = await account(req, env); return json({ account: accountJSON(a) }); }
     if (p === "/v1/app/logout" && M === "POST") {
@@ -338,6 +339,49 @@ async function googleCallback(req, env, url) {
   await env.DB.prepare("INSERT INTO app_sessions (token_hash, account_id, created_at, last_seen) VALUES (?, ?, ?, ?)").bind(await sha256(token), a.id, n, n).run();
   if (st.install_id) await env.DB.prepare("UPDATE app_installs SET account_id=? WHERE install_id=?").bind(a.id, st.install_id).run();
   return appRedirect({ token });
+}
+
+// ---------------------------------------------------------------- Sign in with Apple (native iPhone flow)
+// The app sends the identity token from ASAuthorizationAppleIDProvider; we check Apple's signature (RS256, keys
+// from appleid.apple.com), issuer, audience (our bundle ID) and expiry, then sign in or create the account.
+const APPLE_AUDIENCES = ["store.swiftpaypos.swiftakuru"];
+const b64urlBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function verifyAppleToken(idToken) {
+  const parts = String(idToken || "").split(".");
+  if (parts.length !== 3) return null;
+  let header, claims;
+  try { header = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[0]))); claims = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1]))); } catch { return null; }
+  if (header.alg !== "RS256" || !header.kid) return null;
+  const keys = await fetch("https://appleid.apple.com/auth/keys", { cf: { cacheTtl: 3600 } }).then(r => r.json()).catch(() => null);
+  const jwk = keys?.keys?.find(k => k.kid === header.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlBytes(parts[2]), enc.encode(parts[0] + "." + parts[1]));
+  if (!ok || claims.iss !== "https://appleid.apple.com" || !APPLE_AUDIENCES.includes(claims.aud) || !(claims.exp > now()) || !claims.sub) return null;
+  return claims;
+}
+async function appleSignIn(req, env) {
+  await limit(env, "apple:" + ip(req), 30, 3600);
+  const b = await req.json().catch(() => fail(400, "bad_json"));
+  const claims = await verifyAppleToken(b.identityToken);
+  if (!claims) fail(401, "apple_failed");
+  const n = now();
+  const email = clean(claims.email || b.email, 200) || null, name = clean(b.name, 100) || null;
+  let a = await env.DB.prepare("SELECT * FROM app_accounts WHERE provider='apple' AND sub=?").bind(String(claims.sub)).first();
+  if (!a) {
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO app_accounts (id, provider, sub, email, name, picture, created_at, last_seen) VALUES (?, 'apple', ?, ?, ?, NULL, ?, ?)")
+      .bind(id, String(claims.sub), email, name, n, n).run();
+    a = { id };
+  } else {
+    // Apple sends the name only on the first sign-in: keep what we have
+    await env.DB.prepare("UPDATE app_accounts SET email=COALESCE(?, email), name=COALESCE(?, name), last_seen=? WHERE id=?").bind(email, name, n, a.id).run();
+  }
+  const token = randomHex(32);
+  await env.DB.prepare("INSERT INTO app_sessions (token_hash, account_id, created_at, last_seen) VALUES (?, ?, ?, ?)").bind(await sha256(token), a.id, n, n).run();
+  const install = clean(b.install, 40);
+  if (install) await env.DB.prepare("UPDATE app_installs SET account_id=? WHERE install_id=?").bind(a.id, install).run();
+  return json({ token });
 }
 
 const bearer = req => { const h = req.headers.get("authorization") || ""; return h.startsWith("Bearer ") ? h.slice(7) : null; };
