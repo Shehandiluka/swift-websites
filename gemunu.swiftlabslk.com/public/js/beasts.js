@@ -1,0 +1,37 @@
+// Elephants, buffalo, deer and peacocks: skinned meshes moved by a small gait engine.
+import * as T from 'three';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+const {sin,cos,PI,min,max,abs,hypot,atan2,random}=Math,rnd=(a,b)=>a+random()*(b-a),damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),ad=(a,b)=>{let d=(b-a)%(2*PI);return d>PI?d-2*PI:d<-PI?d+2*PI:d},clamp=(v,a,b)=>min(b,max(a,v));
+const bump=(m,tex,k,sc,spots)=>{m.onBeforeCompile=s=>{s.uniforms.bT={value:tex};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 rP,rN;').replace('#include <begin_vertex>','#include <begin_vertex>\nrP=position;rN=normal;');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+ varying vec3 rP,rN;uniform sampler2D bT;float tH(vec3 p){vec3 w=abs(normalize(rN));w=w*w;w/=(w.x+w.y+w.z);return dot(vec3(texture2D(bT,p.zy).g,texture2D(bT,p.xz).g,texture2D(bT,p.xy).g),w);}`)
+  .replace('#include <color_fragment>',`#include <color_fragment>
+ float hh=tH(rP*${sc.toFixed(2)});diffuseColor.rgb*=.62+hh*1.25;${spots?'vec2 q=vec2(rP.z,rP.y)*vec2(11.,12.);float r=floor(q.y+.5);q.x+=mod(r,2.)*.5;vec2 f=q-floor(q+.5);float sp=smoothstep(.3,.2,length(f))*smoothstep(.56,.62,rP.y)*smoothstep(1.02,.95,rP.y)*smoothstep(.6,.5,abs(rP.z));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.64,.5),sp);':''}`)
+  .replace('#include <normal_fragment_maps>',`{float h=hh*${k.toFixed(3)};vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 a=cross(sy,normal),b=cross(normal,sx);float d=dot(sx,a);vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);normal=normalize(abs(d)*normal-g);}`)};m.customProgramCacheKey=()=>'beast'+k+sc+!!spots;return m};
+const KIND={elephant:{r:1.15,up:.30,lo:.5,st:2.3,walk:1.3,run:5.2},horse:{r:.55,up:.5,lo:1,st:2.1,walk:1.5,run:9},buffalo:{r:.6,up:.38,lo:.7,st:1.5,walk:.8,run:4},stag:{r:.35,up:.5,lo:.95,st:1.1,walk:.9,run:7.5},doe:{r:.35,up:.5,lo:.95,st:1.05,walk:.9,run:7.5},peacock:{r:.25,up:.5,lo:0,st:.3,walk:.45,run:2.6}};
+export class Zoo{
+  constructor(S,scene,tex,ground){this.S=S;this.g=scene;this.Y=ground;this.L=[];const v={vertexColors:true};this.m={};for(const k in KIND)this.m[k]=bump(new T.MeshStandardMaterial({...v,roughness:k=='elephant'?.92:.8}),tex,k=='elephant'?.05:k=='buffalo'?.02:.008,k=='elephant'?1.5:3,k=='stag'||k=='doe');
+    const s=(r,o={})=>new T.MeshStandardMaterial({...v,roughness:r,...o});this.o={ear:s(.9,{side:T.DoubleSide}),tusk:s(.35),eye:s(.08),hair:s(.9),horn:s(.45),blanket:s(.9,{side:T.DoubleSide}),plate:s(.3,{metalness:.85,side:T.DoubleSide}),plate2:s(.35,{metalness:.5})}}
+  make(kind,x,z,f,{s=1,tusk=true,royal=false,herd=null}={}){const o=clone(this.g.getObjectByName(kind)),b={};o.traverse(n=>{if(n.isBone)b[n.name.replace(/_\d+$/,'')]=n;if(n.isMesh){const k=n.material.name;n.material=k=='hide'?this.m[kind]:this.o[k]||this.o.hair;n.castShadow=n.receiveShadow=true;n.boundingSphere=new T.Sphere(new T.Vector3(0,1.4,.2),2.6);if((k=='blanket'||k=='plate')&&!royal||k=='tusk'&&kind=='elephant'&&!tusk&&n.geometry.attributes.position.count<700&&0)n.visible=false}});
+    const root=new T.Group;root.add(o);root.scale.setScalar(s);this.S.add(root);const a={kind,k:KIND[kind],o:root,b,x,z,y:this.Y(x,z),f,s,v:0,ph:rnd(0,6),t:rnd(0,9),mode:'graze',hx:x,hz:z,tx:x,tz:z,wait:rnd(1,9),herd,trunk:0,raise:0,swipe:0,ear:rnd(0,6),pitch:0,rest:{}};for(const n in b)a.rest[n]=b[n].quaternion.clone();this.L.push(a);return a}
+  rot(a,n,x=0,y=0,z=0){const b=a.b[n];if(b)b.rotation.set(x,y,z)}
+  step(a,dt,vis){const k=a.k,e=a.kind=='elephant',S=a.s;a.t+=dt;const A=min(1,a.v/(k.walk*S)),run=clamp((a.v/S-k.walk*1.5)/(k.run-k.walk*1.5),0,1);a.ph+=dt*a.v/(k.st*S*(1+run*.7))*2*PI;
+    const y0=this.Y(a.x+sin(a.f)*.9*S,a.z+cos(a.f)*.9*S),y1=this.Y(a.x-sin(a.f)*.9*S,a.z-cos(a.f)*.9*S);a.y=damp(a.y,(y0+y1)/2,10,dt);a.pitch=damp(a.pitch,-atan2(y0-y1,1.8*S)*.8,5,dt);
+    a.o.position.set(a.x,a.y+(run>.4&&!e?abs(sin(a.ph))*.16*run*S:0),a.z);a.o.rotation.set(a.pitch,a.f,0,'YXZ');a.o.visible=vis;if(!vis)return;
+    if(a.kind=='peacock'){for(const[s,p]of[['L',0],['R',PI]])this.rot(a,'leg'+s,sin(a.ph+p)*.6*A);this.rot(a,'neck',a.mode=='graze'&&A<.1?max(0,sin(a.t*.5))*1.6+.1*sin(a.t*7):sin(a.ph*2)*.12*A);this.rot(a,'head',0,sin(a.t*.9)*.5);this.rot(a,'train',-.02,sin(a.t*.6)*.06);return}
+    const gal=run*(e?0:1);for(const[n,s,p]of[['h','L',0],['f','L',.25],['h','R',.5],['f','R',.75]]){const q=a.ph+(p*(1-gal)+(n=='h'?(s=='L'?.0:.1):(s=='L'?.5:.6))*gal)*2*PI,w=sin(q),lift=max(0,cos(q));this.rot(a,n+'up'+s,-w*k.up*A*(1+run*.5)+(n=='h'?-.1:.05)*lift*A);this.rot(a,n+'lo'+s,(n=='h'?1:1)*lift*k.lo*A*(1+run*.4)*(n=='f'?1:.8));this.rot(a,n+'ft'+s,-lift*k.lo*.3*A+w*k.up*.5*A)}
+    this.rot(a,'pelvis',sin(a.ph*2)*.015*A,sin(a.ph)*.03*A,sin(a.ph)*.03*A);this.rot(a,'chest',0,-sin(a.ph)*.04*A,-sin(a.ph)*.02*A);this.rot(a,'tail1',.08+sin(a.t*1.3)*.05,sin(a.t*1.7)*.22);this.rot(a,'tail2',0,sin(a.t*1.7-.7)*.35);
+    a.ear+=dt*(1.6+run*3);const fl=max(0,sin(a.ear))*(e?.42:.25)*(sin(a.t*.23)>-.2||a.raise>.3?1:.2);this.rot(a,'earL',0,fl+a.raise*.5,0);this.rot(a,'earR',0,-fl-a.raise*.5,0);
+    const gz=a.mode=='graze'&&A<.15&&!a.ride?1:0;a.trunk=damp(a.trunk,gz,1.6,dt);a.raiseN=damp(a.raiseN||0,a.raise,3,dt);a.sw=max(0,a.swipe-=dt);
+    if(e){const g=a.trunk*(sin(a.t*.45)*.5+.5),u=a.raiseN,sw=a.sw>0?sin((1-a.sw/.7)*2*PI)*1.1:0;this.rot(a,'neck',-.05*u+sin(a.ph*2)*.03*A,sw*.25);this.rot(a,'head',.1*a.trunk-.28*u+sin(a.t*.6)*.03,sin(a.t*.31)*.12*(1-A)+sw*.3);this.rot(a,'jaw',.12+.3*u+.1*g*sin(a.t*3));
+      for(let i=0;i<7;i++){const c=g*(i<3?-.10:.42)-u*(i<2?.75:i<5?.42:-.5)+.07*sin(a.t*.9-i*.55)+.05*sin(a.ph-i*.4)*A-(sw?.18:0);this.rot(a,'tr'+i,c,sw*.28+sin(a.t*.5-i*.4)*.07*(1-A*.5),0)}}
+    else{const d=a.trunk*(sin(a.t*.21+a.ear*.02)>-.55?1:0);a.gr=damp(a.gr||0,d,2.2,dt);const lo=a.kind=='buffalo'?.75:a.kind=='horse'?1.15:1.75;this.rot(a,'neck',a.gr*lo+sin(a.ph)*.05*A-(run*.15),sin(a.t*.4)*.18*(1-a.gr)*(1-A));this.rot(a,'head',-a.gr*(lo*.35)+a.gr*sin(a.t*5)*.05,sin(a.t*.4)*.25*(1-a.gr)*(1-A))}}
+  // free animals: amble round their home, startle if hurried
+  wander(a,dt,P,nav){if(a.held||a.ride)return;const d=hypot(P.x-a.x,P.z-a.z),shy=a.tame?0:{horse:7,stag:13,doe:13,peacock:5.5,buffalo:2.4,elephant:0}[a.kind],pace=hypot(P.vx||0,P.vz||0);let sp=0,to=a.f;
+    if(shy&&d<shy*(P.cr?.22:1)*(pace>4.5?1.5:pace<2?.6:1)&&a.mode!='flee'){a.mode='flee';a.fl=rnd(2.5,4.5);a.fa=atan2(a.x-P.x,a.z-P.z)+rnd(-.5,.5)}
+    if(a.mode=='flee'){a.fl-=dt;to=a.fa;sp=a.k.run*a.s*(a.kind=='buffalo'?.5:.85);if(a.fl<0){a.mode='graze';a.wait=rnd(4,9);if(hypot(a.x-a.hx,a.z-a.hz)>45){a.hx=a.x;a.hz=a.z}}}
+    else if(a.mode=='walk'){to=atan2(a.tx-a.x,a.tz-a.z);sp=a.k.walk*a.s*.8;if(hypot(a.tx-a.x,a.tz-a.z)<1.2||(a.wait-=dt)<0){a.mode='graze';a.wait=rnd(6,18)}}
+    else if((a.wait-=dt)<0){const r=rnd(3,a.herd?.r??14),t=rnd(0,2*PI);a.tx=a.hx+cos(t)*r;a.tz=a.hz+sin(t)*r;if(nav.free(a.tx,a.tz)){a.mode='walk';a.wait=22}else a.wait=1}
+    a.v=damp(a.v,sp,a.mode=='flee'?4:1.5,dt);const tu=ad(a.f,to);a.f+=clamp(tu,-1,1)*min(1,dt*(a.mode=='flee'?5:1.4))*(a.v>.05?1:0);const nx=a.x+sin(a.f)*a.v*dt,nz=a.z+cos(a.f)*a.v*dt;if(nav.free(nx+sin(a.f)*a.k.r*a.s,nz+cos(a.f)*a.k.r*a.s)){a.x=nx;a.z=nz}else{a.f+=dt*2.2;a.fa+=dt*2.2;if(a.mode=='walk')a.wait=min(a.wait,1.5)}
+    for(const o of this.L)if(o!==a){const x=a.x-o.x,z=a.z-o.z,q=hypot(x,z),m=(a.k.r*a.s+o.k.r*o.s)*1.3;if(q<m&&q>.01){a.x+=x/q*(m-q)*min(1,dt*2);a.z+=z/q*(m-q)*min(1,dt*2)}}}
+}

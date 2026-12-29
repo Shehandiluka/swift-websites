@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gemunu.swiftlabslk.com/sitemap.xml
