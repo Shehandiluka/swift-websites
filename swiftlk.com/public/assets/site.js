@@ -31,6 +31,13 @@
   });
   document.querySelectorAll('[data-year]').forEach(el => el.textContent = new Date().getFullYear());
 
+  // ---------- game screenshots ----------
+  const shot = document.getElementById('game-main');
+  if (shot) document.querySelectorAll('.game-thumbs button').forEach(b => b.addEventListener('click', () => {
+    shot.src = b.dataset.shot; shot.alt = b.getAttribute('aria-label');
+    document.querySelectorAll('.game-thumbs button').forEach(x => x.classList.toggle('on', x === b));
+  }));
+
   // ---------- scroll progress bar ----------
   const bar = document.createElement('div'); bar.className = 'scroll-bar'; document.body.appendChild(bar);
 

@@ -397,3 +397,16 @@ dialog.pd::backdrop { background: rgba(3, 6, 18, .72); backdrop-filter: blur(6px
   .reveal { opacity: 1; transform: none; }
 }
 .nav-links a.m-cta, .nav-links a.m-cta:hover { color: #fff; background: var(--grad); justify-content: center; }
+
+/* ---------- wide project (game) ---------- */
+.project.wide { grid-column: 1 / -1; flex-direction: row; background: linear-gradient(120deg, rgba(240, 180, 64, .1), transparent 60%), var(--surface); }
+.wide-shot { flex: 1.35; min-width: 0; position: relative; overflow: hidden; background: #2a130a; }
+.wide-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 50%; transition: transform .6s var(--ease); }
+.project.wide:hover .wide-shot img { transform: scale(1.025); }
+.project.wide .project-body { flex: 1; min-width: 0; }
+.game-si { font-family: "Abhaya Libre", "Iskoola Pota", serif; color: #f0b440; font-size: 1.35em; line-height: 1.2; margin-right: 6px; }
+.wide-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wide-strip img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-2); }
+.pd-gallery img:nth-child(n+2):not(:only-child) { width: 100%; }
+@media (min-width: 640px) { .pd-gallery:has(img:nth-child(3)) { grid-template-columns: 1fr 1fr; } .pd-gallery:has(img:nth-child(3)) img:first-child { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .project.wide { flex-direction: column; } .wide-shot { flex: none; aspect-ratio: 16 / 9; } }

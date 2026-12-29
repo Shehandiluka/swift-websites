@@ -47,6 +47,28 @@
 
   // ---------- projects ----------
   const PROJECTS = {
+    gemunu: {
+      name: 'ගැමුණු · Gemunu',
+      status: ['live', 'Free to play · PC and phone'],
+      overview: 'A third-person open-world action game that runs in the browser, based on the story of King Dutugemunu in the Mahavamsa. The main events follow the chronicle; a secret order, side missions and the dialogue were written for the game.',
+      features: [
+        '12 story chapters and 30 side missions',
+        'Sword, shield, bow, angampora and stealth',
+        'Rideable horses and the war elephant Kandula',
+        'Sinhala voice acting and subtitles',
+        'Map of Sri Lanka that follows the campaign',
+        'Keyboard and mouse, or touch controls on a phone'
+      ],
+      stack: ['Three.js', 'WebGL', 'JavaScript', 'ElevenLabs', 'Cloudflare Workers'],
+      shots: [['/assets/game-battle.webp', 'Battle at the great tank with Kandula', 1600, 900], ['/assets/game-gate.webp', 'Fight at the gate of Vijithapura', 1600, 900], ['/assets/game-night.webp', 'Night boss fight at Ritigala', 1600, 900], ['/assets/game-stupa.webp', 'The great stupa under construction', 1600, 900], ['/assets/game-map.webp', 'Map of Sri Lanka between chapters', 1600, 900]],
+      challenges: [
+        ['A 3D world inside a web page', 'Players should not have to download or install a game.', 'Small compressed models and one chapter loaded at a time, with picture quality that adjusts to the device.'],
+        ['One game for PC and phone', 'A keyboard game is unplayable on a touch screen.', 'A separate touch layout with a stick, action buttons and a lighter world for phones.'],
+        ['Staying true to the period', 'Fantasy armour and stone castles would not fit ancient Sri Lanka.', 'Weapons, clothes, stupas and events were researched from the chronicle before building.']
+      ],
+      links: [['Play Gemunu', 'https://gemunu.swiftlabslk.com']],
+      note: 'Best on a PC with Chrome or Edge. The game is in Sinhala; voices are AI-generated.'
+    },
     swiftpaypos: {
       name: 'SwiftPayPOS',
       status: ['live', 'Live · in daily use'],
