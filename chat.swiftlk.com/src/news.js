@@ -9,7 +9,7 @@
 //   breaking  — the same story from 2+ different outlets → shown within the user's daily limit
 //   normal    — everything else → news list in the app + the daily digest
 
-import { cloudTranslate } from "./app.js";
+import { cloudTranslate, gemini } from "./app.js";
 const now = () => Math.floor(Date.now() / 1000);
 
 // Feeds: a broken or blocked feed is skipped and reported in the admin page.
@@ -37,7 +37,9 @@ const CATS = {
 };
 
 // ---------------------------------------------------------------- storage
+let schemaReady = false;
 async function ensureTables(env) {
+  if (schemaReady) return;
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS news_items (id TEXT PRIMARY KEY, source TEXT NOT NULL, lang TEXT NOT NULL, title TEXT NOT NULL, summary TEXT, link TEXT NOT NULL, published INTEGER, fetched INTEGER NOT NULL, cluster TEXT NOT NULL)`),
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS news_items_cluster ON news_items(cluster)`),
@@ -46,6 +48,11 @@ async function ensureTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS news_feed_status (id TEXT PRIMARY KEY, ok INTEGER, items INTEGER, error TEXT, at INTEGER)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS news_sends (id INTEGER PRIMARY KEY AUTOINCREMENT, cluster TEXT, tier TEXT, lang TEXT, title TEXT, ok INTEGER, at INTEGER)`),
   ]);
+  // v2: Swift News rewrite + picture (columns added once; "duplicate column" means they already exist)
+  for (const col of ["rw_title TEXT", "rw_summary TEXT", "rw_points TEXT", "rw_image_prompt TEXT", "rw_at INTEGER", "img TEXT"]) {
+    try { await env.DB.prepare(`ALTER TABLE news_clusters ADD COLUMN ${col}`).run(); } catch { /* exists */ }
+  }
+  schemaReady = true;
 }
 async function cfg(env, k) { const r = await env.DB.prepare("SELECT v FROM config WHERE k=?").bind(k).first(); return r ? r.v : null; }
 async function setCfg(env, k, v) { await env.DB.prepare("INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, String(v)).run(); }
@@ -134,15 +141,105 @@ export async function newsCron(env, when = new Date()) {
   }
   // notify stories that just became breaking / emergency
   for (const cid of [...new Set(raised)]) await notifyCluster(env, cid);
+  // Swift News: short rewrite in our own words (+ a picture) for the newest stories
+  try { await enrichNews(env); } catch (e) { console.log("news_enrich_failed", e && e.message); }
   // daily digest: 07:30 and 18:30 Sri Lanka time (02:00 / 13:00 UTC)
   const h = when.getUTCHours(), m = when.getUTCMinutes();
   if (m < 5 && (h === 2 || h === 13)) await sendDigest(env, h === 2 ? "am" : "pm");
-  // keep a week
+  // keep a week (pictures too)
+  if (m < 5 && h === 20) {
+    const old = (await env.DB.prepare("SELECT img FROM news_clusters WHERE created < ? AND img IS NOT NULL AND img != ''").bind(now() - 7 * 86400).all()).results;
+    for (const o of old) await env.MEDIA.delete(o.img).catch(() => {});
+  }
   if (m < 5 && h === 20) await env.DB.batch([
     env.DB.prepare("DELETE FROM news_items WHERE fetched < ?").bind(now() - 7 * 86400),
-    env.DB.prepare("DELETE FROM news_clusters WHERE created < ?").bind(now() - 7 * 86400),
+    env.DB.prepare("DELETE FROM news_clusters WHERE created < ?").bind(now() - 7 * 86400),   // pictures: R2 lifecycle / cleanup below
     env.DB.prepare("DELETE FROM news_sends WHERE at < ?").bind(now() - 30 * 86400),
   ]);
+}
+
+// ---------------------------------------------------------------- Swift News rewrite + picture
+// We never copy articles. From the headlines + short RSS descriptions of every outlet that reported the story
+// (often 2–3), Gemini writes a short, simple version in our own words; the outlets stay credited and linked.
+// The picture is an AI illustration of the topic (no real people, faces, text or logos) — labelled "AI" in the app,
+// because a made-up "photo" of a real event would mislead. Pictures have a daily cap (they cost money).
+const REWRITE_PER_RUN = 3, IMAGE_PER_RUN = 1;
+async function enrichNews(env) {
+  const todo = (await env.DB.prepare("SELECT id, lang, title, summary, n FROM news_clusters WHERE rw_at IS NULL AND created > ? ORDER BY n DESC, created DESC LIMIT ?")
+    .bind(now() - 24 * 3600, REWRITE_PER_RUN).all()).results;
+  for (const c of todo) {
+    const items = (await env.DB.prepare("SELECT source, title, summary FROM news_items WHERE cluster=? LIMIT 5").bind(c.id).all()).results;
+    const reports = (items.length ? items : [{ source: "", title: c.title, summary: c.summary }])
+      .map((it, i) => `Report ${i + 1} (${FEEDS.find(f => f.id === it.source)?.name || it.source || "outlet"}): ${it.title}. ${it.summary || ""}`).join("\n");
+    const lang = c.lang === "si" ? "Sinhala (natural everyday Sinhala in Sinhala Unicode script)" : "simple English";
+    let out = null;
+    try {
+      out = parseJSONLoose(await gemini(env, [{ text:
+        `You are the editor of Swift News, a short Sri Lankan news feed. Below are reports from different outlets about ONE story.\n` +
+        `Write it in ${lang}, in your own words (do not copy sentences), simple enough for anyone:\n` +
+        `- title: a clear headline, at most 12 words\n- summary: 2 short sentences with the most important facts\n` +
+        `- points: up to 3 key facts, each under 15 words (empty list if there is nothing more)\n` +
+        `- image_prompt: in English, a neutral editorial illustration of the TOPIC (e.g. "a train on a hill railway in rain"). ` +
+        `No real people, no faces, no text, no logos, no party colours, nothing violent or graphic.\n` +
+        `Use ONLY facts in the reports. Never add facts, numbers, names, quotes or opinions. If reports disagree, say only what they agree on.\n` +
+        `Respond with JSON only: {"title": "...", "summary": "...", "points": ["..."], "image_prompt": "..."}\n\n${reports}` }], true));
+    } catch (e) { console.log("news_rewrite_failed", e && (e.code || e.message)); continue; }   // try again next run
+    const ok = out && typeof out.title === "string" && out.title.trim() && typeof out.summary === "string";
+    await env.DB.prepare("UPDATE news_clusters SET rw_title=?, rw_summary=?, rw_points=?, rw_image_prompt=?, rw_at=? WHERE id=?").bind(
+      ok ? out.title.trim().slice(0, 200) : null, ok ? out.summary.trim().slice(0, 600) : null,
+      ok && Array.isArray(out.points) ? JSON.stringify(out.points.filter(x => typeof x === "string").map(x => x.trim().slice(0, 160)).slice(0, 3)) : null,
+      ok && typeof out.image_prompt === "string" ? out.image_prompt.slice(0, 300) : null, now(), c.id).run();
+  }
+  // pictures: newest rewritten stories first, within the daily cap
+  const day = new Date().toISOString().slice(0, 10);
+  const cap = Number(await cfg(env, "news_img_day_cap") || 20);
+  const usedRow = await env.DB.prepare("SELECT n FROM usage_counters WHERE k=?").bind(`newsimg:${day}`).first();
+  if ((usedRow?.n || 0) >= cap) return;
+  const pic = (await env.DB.prepare("SELECT id, rw_image_prompt FROM news_clusters WHERE img IS NULL AND rw_image_prompt IS NOT NULL AND created > ? ORDER BY n DESC, created DESC LIMIT ?")
+    .bind(now() - 24 * 3600, IMAGE_PER_RUN).all()).results;
+  for (const c of pic) {
+    await env.DB.prepare(`INSERT INTO usage_counters (k, n, exp) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = usage_counters.n + 1`).bind(`newsimg:${day}`, now() + 2 * 86400).run();
+    let key = "";
+    try {
+      const img = await newsPicture(env, c.rw_image_prompt);
+      if (img) { key = `news/${c.id}.${img.ext}`; await env.MEDIA.put(key, img.bytes, { httpMetadata: { contentType: img.mime, cacheControl: "public, max-age=604800" } }); }
+    } catch (e) { console.log("news_image_failed", e && e.message); key = ""; }
+    await env.DB.prepare("UPDATE news_clusters SET img=? WHERE id=?").bind(key, c.id).run();   // "" = tried, no picture
+  }
+}
+
+async function newsPicture(env, prompt) {
+  const key = env.GEMINI_KEY || await cfg(env, "gemini_key");
+  if (!key) return null;
+  const model = (await cfg(env, "news_image_model")) || "gemini-2.5-flash-image";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text:
+      `Editorial illustration for a news app, wide 16:9, soft modern flat style, calm colours. ${prompt}. ` +
+      `No text, no letters, no logos, no watermarks, no real or recognisable people, no faces.` }] }],
+      generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "16:9" } } }) });
+  if (!r.ok) { console.log("news_image_status", r.status); return null; }
+  const j = await r.json();
+  const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
+  const d = part && (part.inlineData || part.inline_data);
+  if (!d?.data) return null;
+  const mime = d.mimeType || d.mime_type || "image/png";
+  return { bytes: Uint8Array.from(atob(d.data), ch => ch.charCodeAt(0)), mime, ext: mime.includes("jpeg") ? "jpg" : "png" };
+}
+
+function parseJSONLoose(t) {
+  const raw = String(t || "").replace(/^\s*```(json)?/i, "").replace(/```\s*$/, "").trim();
+  try { return JSON.parse(raw); } catch {}
+  const m = raw.match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch {} }
+  return null;
+}
+
+/** GET /v1/app/news/img/<cluster id>.<ext> — the story picture from R2 */
+export async function newsImage(env, name) {
+  if (!/^[0-9a-f]{40}\.(png|jpg)$/.test(name)) return new Response("not found", { status: 404 });
+  const o = await env.MEDIA.get(`news/${name}`);
+  if (!o) return new Response("not found", { status: 404 });
+  return new Response(o.body, { headers: { "content-type": o.httpMetadata?.contentType || "image/png", "cache-control": "public, max-age=604800, immutable", "x-content-type-options": "nosniff" } });
 }
 
 async function notifyCluster(env, id) {
@@ -230,8 +327,17 @@ export async function sendTopic(env, topic, data, ttl, high = true) {
 export async function newsList(env, url) {
   await ensureTables(env);
   const lang = url.searchParams.get("lang") === "en" ? "en" : "si";
-  const rows = (await env.DB.prepare("SELECT id, title, summary, link, source, n, cat, tier, created FROM news_clusters WHERE lang=? AND created > ? ORDER BY created DESC LIMIT 60").bind(lang, now() - 3 * 86400).all()).results;
-  return rows;
+  const rows = (await env.DB.prepare("SELECT id, title, summary, link, source, outlets, n, cat, tier, created, rw_title, rw_summary, rw_points, img FROM news_clusters WHERE lang=? AND created > ? ORDER BY created DESC LIMIT 60").bind(lang, now() - 3 * 86400).all()).results;
+  return rows.map(r => {
+    const sources = (() => { try { return JSON.parse(r.outlets).map(o => FEEDS.find(f => f.id === o)?.name || o); } catch { return [r.source]; } })();
+    return {
+      id: r.id, link: r.link, source: r.source, n: r.n, cat: r.cat, tier: r.tier, created: r.created, sources,
+      // Swift News version when ready; the outlet's own headline until then
+      title: r.rw_title || r.title, summary: r.rw_summary || r.summary,
+      points: r.rw_points ? JSON.parse(r.rw_points) : [], rewritten: !!r.rw_title, original: r.title,
+      image: r.img ? `/v1/app/news/img/${r.img.slice("news/".length)}` : null, imageAI: !!r.img,
+    };
+  });
 }
 export async function newsAdmin(env) {
   await ensureTables(env);
@@ -245,7 +351,10 @@ export async function newsTest(env, lang) {
 }
 
 /** Backup for the cron trigger: app traffic also keeps news fresh (at most once per 4 minutes). */
+let lastTickCheck = 0;
 export async function newsTick(env, ctx) {
+  if (Date.now() - lastTickCheck < 60_000) return;   // speed: no database read on every app request
+  lastTickCheck = Date.now();
   try {
     const last = Number(await cfg(env, "news_last") || 0);
     if (now() - last < 240) return;
