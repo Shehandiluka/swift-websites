@@ -27,7 +27,17 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, ...extra } });
 const clean = (v, max) => typeof v === "string" ? v.slice(0, max).replace(/[\u0000-\u001f]/g, "") : null;
 
-async function cfg(env, k) { const r = await env.DB.prepare("SELECT v FROM config WHERE k=?").bind(k).first(); return r ? r.v : null; }
+async function cfg(env, k) {
+  // Speed: AI / translate settings are read on every request; keep them for 60 s in this Worker instance.
+  // Only these keys — admin passwords, session keys and tokens are always read fresh (fail closed on rotation).
+  if (CACHED_CFG.has(k)) { const c = CFG_CACHE.get(k); if (c && c.exp > Date.now()) return c.v; }
+  const r = await env.DB.prepare("SELECT v FROM config WHERE k=?").bind(k).first();
+  const v = r ? r.v : null;
+  if (CACHED_CFG.has(k)) CFG_CACHE.set(k, { v, exp: Date.now() + 60_000 });
+  return v;
+}
+const CACHED_CFG = new Set(["gemini_key", "translate_key", "ai_model", "tr_limits", "klipy_key"]);
+const CFG_CACHE = new Map();
 async function cfgOrCreate(env, k, make) {
   let v = await cfg(env, k);
   if (!v) { v = make(); await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES (?, ?)").bind(k, v).run(); v = await cfg(env, k); }
@@ -122,19 +132,20 @@ async function guard(env, req, b, kind, max) {
   const id = clean(b.installId, 40);
   if (!id || !/^[0-9A-Fa-f-]{36}$/.test(id)) fail(400, "bad_install");
   const L = await limits(env), d = today();
-  if (await bump(env, `${kind}:i:${id}:${d}`, 1, 2 * DAY) > max) fail(429, "daily_limit");
-  if (await bump(env, `${kind}:ip:${ip(req)}:${d}`, 1, 2 * DAY) > max * L.ipFactor) fail(429, "daily_limit");
+  const [byId, byIp] = await Promise.all([bump(env, `${kind}:i:${id}:${d}`, 1, 2 * DAY), bump(env, `${kind}:ip:${ip(req)}:${d}`, 1, 2 * DAY)]);
+  if (byId > max || byIp > max * L.ipFactor) fail(429, "daily_limit");
   if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM usage_counters WHERE exp < ?").bind(now()).run();
   return { id, L };
 }
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const nameOf = (b, code) => clean(b.targetName, 40) || code;
 
-async function gemini(env, parts, wantJSON) {
+export async function gemini(env, parts, wantJSON) {
   const key = env.GEMINI_KEY || await cfg(env, "gemini_key");
   if (!key) fail(503, "ai_not_configured");
-  const L = await limits(env);
-  if (await bump(env, `ai:all:${today()}`, 1, 2 * DAY) > L.aiDay) fail(429, "busy");
+  const [L, model] = await Promise.all([limits(env), cfg(env, "ai_model")]);
+  // the daily safety cap is counted while the model is already working (saves a round trip)
+  const capP = bump(env, `ai:all:${today()}`, 1, 2 * DAY);
   const call = async model => {
     const gen = { temperature: 0.2 };
     if (wantJSON) gen.responseMimeType = "application/json";
@@ -143,9 +154,9 @@ async function gemini(env, parts, wantJSON) {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: gen }) });
   };
-  const model = (await cfg(env, "ai_model")) || "gemini-flash-lite-latest";
-  let r = await call(model);
-  if (!r.ok && (r.status === 404 || r.status === 400) && model !== "gemini-flash-lite-latest") r = await call("gemini-flash-lite-latest");
+  const use = model || "gemini-flash-lite-latest";
+  let [r] = await Promise.all([call(use), capP.then(n => { if (n > L.aiDay) fail(429, "busy"); })]);
+  if (!r.ok && (r.status === 404 || r.status === 400) && use !== "gemini-flash-lite-latest") r = await call("gemini-flash-lite-latest");
   if (!r.ok) { console.log("gemini_status", r.status); fail(502, "ai_failed"); }
   const j = await r.json();
   const t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
@@ -185,14 +196,18 @@ async function translateRoute(req, env) {
   const text = typeof b.text === "string" ? b.text.slice(0, 4000) : "";
   const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
   if (!text.trim() || !target) fail(400, "bad_request");
-  const { id, L } = await guard(env, req, b, "tr", (await limits(env)).trReq);
-  if (await bump(env, `trc:i:${id}:${today()}`, text.length, 2 * DAY) > L.trChars) fail(429, "daily_limit");
   // Singlish (Sinhala in English letters) — Google Translate doesn't understand it, Gemini does
   const latin = /^[\x00-\x7F\s]*$/.test(text);
   const singlishHint = latin && b.maybeSinglish === true;
   const monthKey = `trm:${month()}`;
-  if (!singlishHint && (await counter(env, monthKey)) + text.length <= L.monthChars) {
-    const r = await cloudTranslate(env, text, target);
+  // Speed: start the translation straight away and check the limits at the same time (one round trip, not five)
+  const googleP = singlishHint ? null : cloudTranslate(env, text, target).catch(() => null);
+  const L0 = await limits(env);
+  const { id, L } = await guard(env, req, b, "tr", L0.trReq);
+  const [used, monthUsed] = await Promise.all([bump(env, `trc:i:${id}:${today()}`, text.length, 2 * DAY), googleP ? counter(env, monthKey) : 0]);
+  if (used > L.trChars) fail(429, "daily_limit");
+  if (googleP && monthUsed + text.length <= L.monthChars) {
+    const r = await googleP;
     if (r) { await bump(env, monthKey, text.length, 40 * DAY); return json({ ...r, engine: "google" }); }
   }
   const name = nameOf(b, target);
@@ -209,11 +224,12 @@ async function replyRoute(req, env) {
   const text = typeof b.text === "string" ? b.text.slice(0, 2000) : "";
   const target = typeof b.target === "string" && LANG_RE.test(b.target) ? b.target : null;
   if (!text.trim() || !target) fail(400, "bad_request");
-  const { L } = await guard(env, req, b, "rp", (await limits(env)).reply);
   // Sinhala / English reply → Google Translate (no AI cost). Singlish needs the AI (Google can't read it).
   const monthKey = `trm:${month()}`;
-  if (b.maybeSinglish !== true && (await counter(env, monthKey)) + text.length <= L.monthChars) {
-    const r = await cloudTranslate(env, text, target);
+  const googleP = b.maybeSinglish === true ? null : cloudTranslate(env, text, target).catch(() => null);   // starts now (speed)
+  const [{ L }, monthUsed] = await Promise.all([guard(env, req, b, "rp", (await limits(env)).reply), googleP ? counter(env, monthKey) : 0]);
+  if (googleP && monthUsed + text.length <= L.monthChars) {
+    const r = await googleP;
     if (r) { await bump(env, monthKey, text.length, 40 * DAY); return json({ reply: r.translation, engine: "google" }); }
   }
   const name = nameOf(b, target);
